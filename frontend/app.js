@@ -1,0 +1,492 @@
+'use strict';
+
+const $ = selector => document.querySelector(selector);
+let state;
+let files = [];
+const sessionStore = 'stockfolio-preview-session';
+let tabToken = '';
+try { tabToken = sessionStorage.getItem(sessionStore) || ''; } catch { /* In-memory session remains available. */ }
+
+function setTabToken(token) {
+  tabToken = token;
+  try {
+    if (token) sessionStorage.setItem(sessionStore,token);
+    else sessionStorage.removeItem(sessionStore);
+  } catch { /* Storage can be disabled in embedded browsers. */ }
+}
+
+function sessionHeaders(initial) {
+  const headers = new Headers(initial);
+  if (tabToken) headers.set('X-Stockfolio-Session',tabToken);
+  return headers;
+}
+let page = 'Overview';
+let dashboardRange = 7;
+let inventoryFilter = '';
+let submitForm;
+
+const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+const today = () => new Date().toLocaleDateString('sv-SE', {timeZone: 'Africa/Nairobi', year:'numeric', month:'2-digit', day:'2-digit'});
+const total = doc => doc.lines.reduce((sum, line) => sum + line.qty * line.price, 0);
+const receivedTotal = doc => doc.paid && !doc.payments?.length ? total(doc) :
+  (doc.payments || []).reduce((sum,payment) => sum + payment.amount,0);
+const balance = doc => total(doc) - receivedTotal(doc);
+const paymentStatus = doc => doc.paid ? 'Paid' : receivedTotal(doc) ? 'Part paid' : 'Unpaid';
+const stockfolioMark = '<span class="folio-mark" aria-hidden="true"><i></i><i></i><i></i></span>';
+const paymentModes = ['M-Pesa','Bank transfer','Cash','Card','Other'];
+const money = (cents, currency = state.settings.currency) =>
+  new Intl.NumberFormat('en', {style:'currency', currency, currencyDisplay:'code', minimumFractionDigits:2, maximumFractionDigits:2}).format(cents / 100);
+const button = (label, action, id = '', primary = false) =>
+  `<button type="button" class="${primary ? 'primary' : 'secondary'}" data-action="${action}" data-id="${escape(id)}">${label}</button>`;
+const badge = (label, warning = false) => `<span class="pill${warning ? ' warn' : ''}">${label}</span>`;
+const table = (heads, rows, empty) => rows.length ? `<div class="scroll"><table><thead><tr>${heads.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(row => '<tr>' + row.map(cell => `<td>${cell}</td>`).join('') + '</tr>').join('')}</tbody></table></div>` : `<p class="empty">${empty}</p>`;
+const panel = (title, body) => `<section class="panel"><h2>${title}</h2>${body}</section>`;
+
+async function api(path, options) {
+  const response = await fetch(path,{...options,headers:sessionHeaders(options?.headers)});
+  const content = response.headers.get('content-type') || '';
+  if (!content.includes('application/json')) {
+    if (response.status === 401 || response.status === 403 || response.redirected) {
+      throw Error('Sign in to ChatGPT in this browser, then reopen the Stockfolio preview.');
+    }
+    throw Error('The Stockfolio server could not respond. Reload the page to try again.');
+  }
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || 'Could not connect to Stockfolio.');
+  return result;
+}
+
+async function change(action) {
+  state = await api('/api/actions',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action)
+  });
+  render();
+}
+
+function animateChange(element, keyframes, duration) {
+  if (!element || !element.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  element.animate(keyframes, {duration, easing:'cubic-bezier(.22,.61,.36,1)'});
+}
+
+function render(motion) {
+  $('#title').textContent = page === 'Overview' ? 'Operations overview' : page;
+  $('#workspace-date').textContent = displayDay(today(), {weekday:'short', day:'numeric', month:'long', year:'numeric'});
+  for (const item of document.querySelectorAll('[data-page]')) {
+    if (item.dataset.page === page) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
+  const controls = {
+    Overview: '',
+    Inventory: button('Import CSV', 'import') + button('Add product', 'product', '', true),
+    Quotations: button('New quotation', 'quote', '', true),
+    Sales: button('Record sale', 'sale', '', true),
+    Invoices: '',
+    Files: button('Upload file','upload','',true),
+    Settings: ''
+  };
+  $('#actions').innerHTML = controls[page];
+  const products = state.products;
+  const sales = [...state.sales].reverse();
+  const low = products.filter(p => p.qty <= 5);
+  const stockRows = items => items.map(p => [
+    escape(p.name), escape(p.sku), escape(p.unit), escape(p.batch || '—'),
+    escape(p.expiry || '—'), badge(p.qty, p.qty <= 5), money(p.price), button('Receive stock','receive',p.id) + ' ' + button('Edit', 'product', p.id)
+  ]);
+  const stockTable = items => table(['Product','SKU','Unit','Batch','Expiry','In stock','Unit price',''], stockRows(items), 'No products to show.');
+  const docRows = docs => docs.map(d => [
+    escape(d.id), escape(d.customer), escape(d.date), money(total(d), d.currency),
+    d.id.startsWith('Q-') ? badge(d.invoice ? 'Converted' : 'Open') : badge(paymentStatus(d), !d.paid),
+    button('Preview', 'print', d.id) + ' ' + (d.id.startsWith('Q-')
+      ? d.invoice ? button('View invoice', 'print', d.invoice) : button('Convert to sale', 'convert', d.id)
+      : (d.paid ? '' : button('Record payment','paid',d.id) + ' ') + button('eTIMS reference','etims',d.id))
+  ]);
+  const docsTable = (docs, empty) => table(['Number','Customer','Date','Total','Status','Actions'], docRows(docs), empty);
+  const soldRows = sales.flatMap(d => d.lines.map(line => [
+    escape(line.name), escape(line.sku), escape(line.batch || '—'), line.qty, escape(line.unit),
+    escape(d.customer), escape(d.date), money(line.qty * line.price, d.currency), button(d.id, 'print', d.id)
+  ]));
+  const views = {
+    Overview: dashboard({products, sales, low, docsTable}),
+    Inventory: panel('Product register', '<label class="search">Search inventory<input id="inventory-search" type="search" placeholder="Product name, SKU, or batch" value="' + escape(inventoryFilter) + '"></label><div id="inventory-results">' + stockTable(matchStock(products)) + '</div>'),
+    Quotations: panel('Quotation register', docsTable([...state.quotes].reverse(), 'Create your first quotation to get started.')),
+    Sales: panel('Products sold', table(['Product','SKU','Batch','Quantity','Unit','Customer','Date','Amount','Invoice'], soldRows, 'No sales recorded.')),
+    Invoices: panel('Invoice register', docsTable(sales, 'Confirm a sale to generate an invoice.')),
+    Files: panel('Business files', table(['File','Size','Added',''],files.map(file => [
+      escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
+      button('Download','download-file',file.id)
+    ]),'Upload supplier documents, receipts, or stock spreadsheets.')),
+    Settings: panel('Business profile', `<p><strong>${escape(state.settings.business)}</strong> · ${escape(state.settings.currency)}</p>` + button('Edit business details','settings')) +
+      panel('Payments & tax', `<dl class="setting-status"><dt>M-Pesa</dt><dd>${state.settings.billing?.mpesaType ? escape(state.settings.billing.mpesaType) : 'Not configured'}</dd>
+      <dt>Bank transfer</dt><dd>${state.settings.billing?.bankName ? escape(state.settings.billing.bankName) : 'Not configured'}</dd>
+      <dt>KRA PIN</dt><dd>${state.settings.billing?.kraPin ? 'Configured' : 'Not configured'}</dd></dl>` +
+      button('Edit payment & tax details','billing') + '<p class="empty">To record a reference from an invoice issued through KRA eTIMS, open Invoices and select eTIMS reference.</p>')
+
+  };
+  const previousChart = motion === 'chart' ? [...document.querySelectorAll('.bar')].map(bar => bar.offsetHeight) : [];
+  $('#content').innerHTML = views[page];
+  if (motion === 'page') animateChange($('#content'), [
+    {opacity:.68, transform:'translateY(5px)'}, {opacity:1, transform:'translateY(0)'}
+  ], 190);
+  if (motion === 'chart') {
+    animateChange($('.chart-value'), [{opacity:.58}, {opacity:1}], 190);
+    document.querySelectorAll('.bar').forEach((bar,index) => {
+      const prior = previousChart[index] || 2;
+      animateChange(bar, [{height:prior + 'px'}, {height:bar.offsetHeight + 'px'}], 250);
+    });
+  }
+  $('#inventory-search')?.addEventListener('input', event => {
+    inventoryFilter = event.target.value;
+    $('#inventory-results').innerHTML = stockTable(matchStock(products));
+  });
+}
+
+function matchStock(products) {
+  const query = inventoryFilter.trim().toLowerCase();
+  return products.filter(product => [product.name, product.sku, product.batch].some(value => (value || '').toLowerCase().includes(query)));
+}
+
+function input(label, name, type = 'text', value = '', rules = 'required') {
+  return `<label>${label}<input name="${name}" type="${type}" value="${escape(value)}" ${rules}></label>`;
+}
+const priceRules = 'required min="0" max="100000000" step="0.01"';
+const qtyRules = 'required min="0" max="100000000" step="1"';
+const grid = (...fields) => `<div class="grid">${fields.join('')}</div>`;
+const requiredText = (data, field, label) => {
+  const value = data.get(field).trim();
+  if (!value) throw Error('Enter ' + label + '.');
+  return value;
+};
+
+function openEditor(title, fields, label, handler) {
+  $('#dialogTitle').textContent = title;
+  $('#fields').innerHTML = fields;
+  $('#submit').textContent = label;
+  $('#submit').disabled = false;
+  $('#error').textContent = '';
+  submitForm = handler;
+  $('#editor').showModal();
+}
+
+function productEditor(id) {
+  const p = state.products.find(item => item.id === id) || {};
+  openEditor(id ? 'Edit product' : 'Add product', grid(
+    input('Product name','name','text',p.name),
+    input('Product code / SKU','sku','text',p.sku),
+    input('Unit of sale','unit','text',p.unit || 'Box'),
+    input('Unit price (' + escape(state.settings.currency) + ')','price','number',p.price === undefined ? '' : p.price / 100,priceRules),
+    id ? '' : input('Opening quantity','qty','number',0,qtyRules),
+    input('Batch number (optional)','batch','text',p.batch,''),
+    input('Expiry date (optional)','expiry','date',p.expiry,'')
+  ), 'Save product', data => change({type:'product',product:{
+    id,name:data.get('name'),sku:data.get('sku'),unit:data.get('unit'),
+    batch:data.get('batch'),expiry:data.get('expiry'),
+    price:Math.round(Number(data.get('price')) * 100),qty:Number(data.get('qty'))
+  }}));
+}
+
+function receiveEditor(id) {
+  const product = state.products.find(item => item.id === id);
+  openEditor('Receive stock', '<p><strong>' + escape(product.name) + '</strong> · ' +
+    escape(product.batch || product.sku) + ' · ' + product.qty + ' on hand</p>' +
+    input('Quantity received','qty','number',1,'required min="1" max="100000000" step="1"'),
+    'Receive stock', data => change({type:'receive',id,qty:Number(data.get('qty'))}));
+}
+
+function addLine() {
+  const groups = new Map();
+  for (const p of state.products) {
+    const key = JSON.stringify([p.sku.toLowerCase(),p.unit.toLowerCase()]);
+    const group = groups.get(key) || {product:p,qty:0};
+    if (!p.expiry || p.expiry >= today()) group.qty += p.qty;
+    groups.set(key,group);
+  }
+  const options = [...groups.values()].map(({product:p,qty}) =>
+    `<option value="${escape(p.id)}">${escape(p.name)} · ${escape(p.sku)} · ${escape(p.unit)} (${qty} available)</option>`
+  ).join('');
+  const row = document.createElement('div');
+  row.className = 'line';
+  row.innerHTML = `<label>Product<select name="product" required><option value="">Select a product</option>${options}</select></label>` +
+    input('Quantity','qty','number',1,'required min="1" max="1000000" step="1"') +
+    input('Unit price','price','number','',priceRules) + button('Remove','remove-line');
+  row.querySelector('select').addEventListener('change', event => {
+    const p = state.products.find(item => item.id === event.target.value);
+    row.querySelector('[name=price]').value = p ? p.price / 100 : '';
+    updateTotal();
+  });
+  $('#lines').append(row);
+}
+
+function updateTotal() {
+  const rows = [...document.querySelectorAll('#lines .line')];
+  const cents = rows.reduce((sum, row) => sum + Number(row.querySelector('[name=qty]').value) *
+    Math.round(Number(row.querySelector('[name=price]').value) * 100), 0);
+  $('#draft-total').textContent = money(cents);
+}
+
+function documentEditor(isQuote) {
+  if (!state.products.length) {
+    productEditor('');
+    $('#error').textContent = 'Add a product before creating a quotation or sale.';
+    return;
+  }
+  const {currency} = state.settings;
+  const customers = new Map([...state.quotes, ...state.sales].map(document => [document.customer, document.address]));
+  openEditor(isQuote ? 'New quotation' : 'Record sale',
+    grid(input('Customer / organization','customer','text','','required list="saved-customers"'),input('Customer address (optional)','address','text','','')) +
+    '<datalist id="saved-customers">' + [...customers.keys()].sort().map(customer => '<option value="' + escape(customer) + '"></option>').join('') + '</datalist>' +
+    '<div id="lines"></div>' + button('Add line','add-line') + '<p>Total <strong id="draft-total"></strong></p>',
+    isQuote ? 'Save quotation' : 'Confirm sale', data => {
+      const ids = data.getAll('product');
+      const quantities = data.getAll('qty');
+      const prices = data.getAll('price');
+      const customer = requiredText(data,'customer','a customer name');
+      if (!ids.length) throw Error('Add at least one product.');
+      const lines = ids.map((product,index) => ({
+        product,qty:Number(quantities[index]),price:Math.round(Number(prices[index]) * 100)
+      }));
+      return change({type:isQuote ? 'quote' : 'sale',currency,customer,address:data.get('address'),lines});
+    });
+  $('[name=customer]').addEventListener('change', event => {
+    const address = $('[name=address]');
+    if (!address.value && customers.has(event.target.value)) address.value = customers.get(event.target.value);
+  });
+  addLine();
+  updateTotal();
+}
+
+function convert(id) {
+  const quote = state.quotes.find(d => d.id === id);
+  openEditor('Convert ' + id, `<p>Confirm the sale to ${escape(quote.customer)} for <strong>${money(total(quote), quote.currency)}</strong>. This deducts the quantities from stock and generates a numbered invoice.</p>`, 'Confirm sale', () =>
+    change({type:'convert',id}));
+}
+
+function invoicePaymentDetails(billing, id, instructions) {
+  const details = [];
+  if (billing.mpesaType) details.push([
+    'M-Pesa ' + billing.mpesaType,
+    ['Number ' + billing.mpesaNumber, ...(billing.mpesaType === 'Paybill' ? ['Account ' + (billing.mpesaAccount || id)] : [])]
+  ]);
+  if (billing.bankAccountNumber) details.push(['Bank transfer',[
+    billing.bankName, billing.bankAccountName, 'Account ' + billing.bankAccountNumber,
+    billing.bankBranch && 'Branch ' + billing.bankBranch
+  ]]);
+  if (!details.length && !instructions) return '';
+  return '<section class="invoice-payment"><h2>How to pay</h2><div class="invoice-payment-grid">' +
+    details.map(([label,lines])=>'<div><strong>' + escape(label) + '</strong><div>' +
+      lines.filter(Boolean).map(escape).join('<br>') + '</div></div>').join('') +
+    '</div>' + (instructions ? '<p>' + escape(instructions) + '</p>' : '') + '</section>';
+}
+
+function printDocument(id) {
+  const d = [...state.quotes, ...state.sales].find(item => item.id === id);
+  const billing = d.billing || state.settings.billing || {};
+  const isQuote = id.startsWith('Q-');
+  const title = isQuote ? 'Quotation' : 'Invoice';
+  const contact = [d.businessAddress,d.businessEmail].filter(Boolean).map(escape).join('<br>');
+  const payments = d.payments || [];
+  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="brand invoice-brand">${stockfolioMark} Stockfolio</div><strong class="invoice-issuer">${escape(d.business === 'Medstock' ? 'Stockfolio' : d.business)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
+    <div><h1>${title}</h1><strong>${escape(id)}</strong></div></div>
+    <div class="invoice-meta"><div><small>Bill to</small><strong>${escape(d.customer)}</strong><div>${escape(d.address)}</div></div>
+    <div><small>Issued</small><strong>${escape(d.date)}</strong>${d.quote ? '<div>Quote ' + escape(d.quote) + '</div>' : ''}${d.etimsReference ? '<div>eTIMS reference ' + escape(d.etimsReference) + '</div>' : ''}</div>
+    ${isQuote ? '' : '<div><small>Payment status</small>' + badge(paymentStatus(d),!d.paid) + '</div>'}</div>` +
+    table(['Description','SKU / Batch','Qty','Rate','Amount'], d.lines.map(line => [
+      '<strong>' + escape(line.name) + '</strong><small class="row-note">' + escape(line.unit) + '</small>',
+      escape(line.sku) + (line.batch ? ' / ' + escape(line.batch) : ''),line.qty,
+      money(line.price,d.currency),money(line.qty * line.price,d.currency)
+    ]),'') + `<dl class="invoice-totals"><dt>${title} total</dt><dd>${money(total(d),d.currency)}</dd>
+    ${isQuote ? '' : '<dt>Amount received</dt><dd>' + money(receivedTotal(d),d.currency) + '</dd><dt>Balance due</dt><dd>' + money(balance(d),d.currency) + '</dd>'}</dl>` +
+    (payments.length ? '<h2>Payments received</h2>' + table(['Date','Method','Reference','Amount'],payments.map(p=>[
+      escape(p.date),escape(p.mode),escape(p.reference || '—'),money(p.amount,d.currency)]),'') : '') +
+    (!isQuote && balance(d) > 0 ? invoicePaymentDetails(billing,id,d.paymentInstructions) : '');
+  $('#document-preview').showModal();
+}
+
+function settingsEditor() {
+  const s = state.settings;
+  openEditor('Business settings', grid(
+    input('Business name','business','text',s.business),
+    input('Currency (ISO code)','currency','text',s.currency,'required pattern="[A-Za-z]{3}" maxlength="3"'),
+    input('Business email','businessEmail','email',s.businessEmail,''),
+    input('Business address','businessAddress','text',s.businessAddress,''),
+    input('Invoice payment instructions','paymentInstructions','text',s.paymentInstructions,'maxlength="240"')
+  ), 'Save settings', data => change({type:'settings',...s.billing,...Object.fromEntries(data)}));
+}
+
+function billingEditor() {
+  const s = state.settings;
+  const b = s.billing || {};
+  openEditor('Payments & tax',
+    '<fieldset><legend>M-Pesa</legend>' + grid(
+      '<label>Payment option<select name="mpesaType"><option value="">Disabled</option>' +
+        ['Paybill','Till'].map(type=>'<option' + (b.mpesaType === type ? ' selected' : '') + '>' + type + '</option>').join('') + '</select></label>',
+      input('Paybill or Till number','mpesaNumber','text',b.mpesaNumber,'inputmode="numeric"'),
+      input('Paybill account reference','mpesaAccount','text',b.mpesaAccount,'placeholder="Defaults to invoice number"')
+    ) + '</fieldset><fieldset><legend>Bank transfer</legend>' + grid(
+      input('Bank name','bankName','text',b.bankName,''),
+      input('Account name','bankAccountName','text',b.bankAccountName,''),
+      input('Account number','bankAccountNumber','text',b.bankAccountNumber,''),
+      input('Branch (optional)','bankBranch','text',b.bankBranch,'')
+    ) + '</fieldset><fieldset><legend>KRA eTIMS</legend>' + grid(
+      input('Business KRA PIN (optional)','kraPin','text',b.kraPin,'maxlength="11"')
+    ) + '<p class="empty">Issue the tax invoice in eTIMS, then record its reference on the corresponding Stockfolio invoice.</p></fieldset>',
+    'Save payments & tax', data => change({type:'settings',...s,...Object.fromEntries(data)}));
+}
+
+function etimsEditor(id) {
+  const invoice = state.sales.find(item=>item.id === id);
+  openEditor('eTIMS invoice reference',
+    '<p>Enter the reference from the tax invoice issued in KRA eTIMS for ' + escape(id) + '.</p>' +
+    input('eTIMS reference','reference','text',invoice.etimsReference,'maxlength="240"'),
+    'Save reference',data=>change({type:'etims-reference',id,reference:data.get('reference')}));
+}
+
+function paymentEditor(id) {
+  const invoice = state.sales.find(item=>item.id === id);
+  openEditor('Record payment', '<p>Balance due <strong>' + money(balance(invoice),invoice.currency) + '</strong></p>' + grid(
+    input('Amount received','amount','number',balance(invoice)/100,`required min="0" max="${balance(invoice)/100}" step="0.01"`),
+    '<label>Payment method<select name="mode" required><option value="">Choose a method</option>' +
+      paymentModes.map(mode=>'<option>' + mode + '</option>').join('') + '</select></label>',
+    input('Transaction reference (optional)','reference','text','','maxlength="240"')
+  ), 'Save payment', data => change({type:'payment',id,amount:Math.round(Number(data.get('amount'))*100),mode:data.get('mode'),reference:data.get('reference')}));
+}
+
+function fileEditor() {
+  openEditor('Upload business file','<p>PDF, PNG, JPEG, CSV or XLSX. Up to 5 MB per file.</p>' +
+    '<label>File<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx" required></label>','Upload file',async data => {
+    const file = data.get('file');
+    if (!file.size || file.size > 5 * 1024 * 1024) throw Error('Choose a file up to 5 MB.');
+    const encoded = await new Promise((resolve,reject)=>{
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = () => reject(Error('Could not read the file.'));
+      reader.readAsDataURL(file);
+    });
+    files = await api('/api/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,data:encoded})});
+    render();
+  });
+}
+
+$('#preview-close').addEventListener('click',()=>$('#document-preview').close());
+$('#preview-print').addEventListener('click',()=>window.print());
+
+$('#close').addEventListener('click', () => $('#editor').close());
+$('#form').addEventListener('input', () => { if ($('#draft-total')) updateTotal(); });
+$('#form').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('#submit').disabled = true;
+  $('#error').textContent = '';
+  try {
+    await submitForm(new FormData(event.currentTarget));
+    $('#editor').close();
+  } catch (error) {
+    $('#error').textContent = error.message;
+  } finally {
+    $('#submit').disabled = false;
+  }
+});
+
+document.addEventListener('click', event => {
+  const target = event.target.closest('button');
+  if (!target || !state) return;
+  const {page: selected, action, id} = target.dataset;
+  if (selected) {
+    if (page === selected) return;
+    page = selected;
+    render('page');
+    if (page === 'Files') api('/api/files').then(result=>{files=result;if(page==='Files') render();}).catch(error=>{$('#content').textContent=error.message;});
+    return;
+  }
+  const actions = {
+    product: () => productEditor(id),
+    receive: () => receiveEditor(id),
+    import: importEditor,
+    quote: () => documentEditor(true),
+    sale: () => documentEditor(false),
+    convert: () => convert(id),
+    print: () => printDocument(id),
+    paid: () => paymentEditor(id),
+    upload: fileEditor,
+    'download-file': async () => {
+      try {
+        const file = files.find(item=>item.id === id);
+        const response = await fetch('/api/files/' + encodeURIComponent(id),{headers:sessionHeaders()});
+        if (!response.ok) throw Error('Could not download the file. Sign in and try again.');
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = file.name;
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(url),30000);
+      } catch(error) {
+        window.alert(error.message);
+      }
+    },
+    settings: settingsEditor,
+    billing: billingEditor,
+    etims: () => etimsEditor(id),
+    range: () => {
+      if (dashboardRange === Number(id)) return;
+      dashboardRange = Number(id);
+      render('chart');
+      $('[data-action=range][data-id="' + id + '"]').focus();
+    },
+    'inspect-stock': () => { inventoryFilter = id; page = 'Inventory'; render('page'); $('#inventory-search').focus(); },
+    invoices: () => { page = 'Invoices'; render('page'); $('[data-page=Invoices]').focus(); },
+    'add-line': addLine,
+    'remove-line': () => { target.closest('.line').remove(); updateTotal(); }
+  };
+  actions[action]?.();
+});
+async function loadWorkspace() {
+  state = await api('/api/state');
+  $('#login').hidden = true;
+  $('.shell').hidden = false;
+  render();
+}
+
+$('#login-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button');
+  $('#login-error').textContent = '';
+  submit.disabled = true;
+  try {
+    setTabToken('');
+    const login = await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+    let session = await api('/api/session');
+    if (!session.signedIn && login.tabToken) {
+      setTabToken(login.tabToken);
+      session = await api('/api/session');
+    }
+    if (!session.signedIn) {
+      setTabToken('');
+      throw Error('Stockfolio could not start a session. Reload this page and try again.');
+    }
+    form.reset();
+    await loadWorkspace();
+  } catch(error) {
+    $('#login-error').textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+$('#logout').addEventListener('click',async()=>{
+  try {
+    await api('/api/logout',{method:'POST'});
+    setTabToken('');
+    window.location.reload();
+  } catch(error) {
+    window.alert(error.message);
+  }
+});
+api('/api/session').then(session=>{
+  $('#logout').hidden = session.local;
+  if (session.signedIn) return loadWorkspace();
+  setTabToken('');
+  $('#login').hidden = false;
+}).catch(error=>{
+  $('.shell').hidden = false;
+  $('#content').textContent = error.message;
+});

@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stockfolio | Inventory, quotes and invoices</title><link rel="stylesheet" href="style.css">
+<body><section id="login" class="login" hidden>
+<form id="login-form" class="login-form">
+  <div class="login-form-brand"><div class="brand"><span class="folio-mark" aria-hidden="true"><i></i><i></i><i></i></span> Stockfolio</div></div>
+  <div class="login-form-heading"><h2>Welcome back</h2><p>Sign in to your Stockfolio workspace.</p></div>
+  <label>Username<span class="login-input"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8" r="3.25"/><path d="M5 20v-1.5a7 7 0 0 1 14 0V20"/></svg><input name="username" autocomplete="username" required></span></label>
+  <label>Password<span class="login-input"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg><input name="password" type="password" autocomplete="current-password" required></span></label>
+  <details class="password-help"><summary>Forgot password?</summary><p>Ask the person who set up your Stockfolio workspace to reset your password.</p></details>
+  <p id="login-error" role="alert" aria-live="polite"></p>
+  <button class="primary">Sign in</button>
+  <p class="login-footer">New to Stockfolio? Ask your workspace owner for access.</p>
+</form>
+<div class="login-brand">
+  <div class="login-intro"><h1>Know what’s in stock.<br>Know what’s been paid.</h1><p>Inventory, quotes, and invoices for your small business.</p></div>
+  <img class="login-art" src="/inventory-still-life.webp" alt="" width="960" height="640">
+</div>
+</section><div class="shell" hidden><header class="appbar">
+<a class="brand" href="/"><span class="folio-mark" aria-hidden="true"><i></i><i></i><i></i></span> Stockfolio</a>
+<nav aria-label="Workspace"><button data-page="Overview">Overview</button><button data-page="Inventory">Inventory</button><button data-page="Quotations">Quotations</button><button data-page="Sales">Sales</button><button data-page="Invoices">Invoices</button><button data-page="Files">Files</button><button data-page="Settings">Settings</button></nav>
+<div class="account"><time id="workspace-date"></time><button id="logout" class="secondary" hidden>Sign out</button></div></header>
+<main><header class="heading workspace-heading"><h1 id="title">Operations overview</h1><div id="actions"></div></header><div id="content"><p>Loading workspace…</p></div></main></div>
+<dialog id="editor" aria-labelledby="dialogTitle"><form id="form"><div class="heading"><h2 id="dialogTitle"></h2><button type="button" class="secondary" id="close">Close</button></div><div id="fields"></div><p id="error" role="alert"></p><button class="primary" id="submit">Save</button></form></dialog><dialog id="document-preview" aria-label="Document preview"><div class="preview-controls"><button class="secondary" id="preview-close">Close</button><button class="primary" id="preview-print">Print or save PDF</button></div><section id="paper"></section></dialog>
+<script src="import.js"></script><script src="dashboard.js"></script><script src="app.js"></script></body></html>
