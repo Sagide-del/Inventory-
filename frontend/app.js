@@ -245,26 +245,26 @@ function showRecord(id, kind) {
 function homeCareView() {
   if (selectedPatientId) return patientProfile(selectedPatientId);
   return `<section class="record-register" aria-label="Patients"><div class="record-tools">
-    <label class="register-search"><span class="visually-hidden">Search patients</span><input id="care-search" type="search" placeholder="Search patient, phone or primary condition" value="${escape(careSearch)}"></label></div>
+    <label class="register-search search-with-icon"><span class="visually-hidden">Search patients</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/></svg><input id="care-search" type="search" placeholder="Search patient, phone or primary condition" value="${escape(careSearch)}"></label></div>
     <div id="care-results">${careRows()}</div></section>`;
 }
 function careRows() {
   const query = careSearch.trim().toLowerCase();
   const matches = patients.filter(patient=>[patient.name,patient.phone,patient.primary_condition].some(value=>String(value || '').toLowerCase().includes(query)));
   if (!matches.length) return `<div class="record-empty"><p>${query ? 'No patients match this search.' : 'No patients recorded yet.'}</p>${query ? '' : button('Add your first patient','patient-new','',true)}</div>`;
-  return `<ul class="record-list" aria-label="Patients">${matches.map(patient=>{const visit=patient.visits[0]; return `<li><button type="button" class="record-row" data-action="patient-profile" data-id="${escape(patient.id)}">
-    <span class="record-primary"><strong>${escape(patient.name)}</strong><small>${patient.age} · ${escape(patient.gender)}${patient.primary_condition ? ' · ' + escape(patient.primary_condition) : ''}</small></span>
-    <span class="record-value"><strong>${visit ? shortDate(visit.date) : 'No visits'}</strong><small>${patient.unpaid ? money(patient.unpaid) + ' unpaid' : 'No unpaid balance'}</small></span><span class="record-chevron" aria-hidden="true">›</span>
+  return `<ul class="record-list patient-list" aria-label="Patients">${matches.map(patient=>{const visit=patient.visits[0]; const initials = patient.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase(); return `<li><button type="button" class="record-row patient-row" data-action="patient-profile" data-id="${escape(patient.id)}">
+    <span class="patient-avatar" aria-hidden="true">${escape(initials || 'P')}</span><span class="record-primary"><strong>${escape(patient.name)}</strong><small>${patient.age} yrs · ${escape(patient.gender)}</small></span>
+    <span class="record-value ${patient.unpaid ? 'has-balance' : ''}"><strong>${patient.unpaid ? money(patient.unpaid) : (visit ? shortDate(visit.date) : 'No visits')}</strong><small>${patient.unpaid ? 'Unpaid balance' : (visit ? 'Last visit' : 'Awaiting first visit')}</small></span><span class="record-chevron" aria-hidden="true">›</span>
   </button></li>`;}).join('')}</ul>`;
 }
 function patientProfile(id) {
   const patient = patients.find(item=>item.id === id);
   if (!patient) { selectedPatientId=''; return homeCareView(); }
-  const timeline = patient.visits.map(visit=>`<article class="care-timeline-item"><div><strong>${shortDate(visit.date)}</strong><small>${escape(visit.service)} · ${escape(visit.invoice_id)}</small></div><p><b>Diagnosis:</b> ${escape(visit.diagnosis || 'Not recorded')}</p><p><b>Charges:</b> ${money(visit.charges + visit.additional,visit.currency)}</p></article>`).join('') || '<p class="empty">No visits yet.</p>';
-  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All patients</button><header><div><h2>${escape(patient.name)}</h2><p>${patient.age} · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p><b>Primary condition:</b> ${escape(patient.primary_condition || 'Not recorded')}</p></div>${button('Log new visit','patient-visit',patient.id,true)}</header><h3>Visit timeline</h3><div class="care-timeline">${timeline}</div></section>`;
+  const timeline = patient.visits.map(visit=>`<article class="care-timeline-item"><div class="visit-date"><span class="visit-icon" aria-hidden="true">+</span><strong>${shortDate(visit.date)}</strong><span class="visit-state">Visit logged</span></div><div class="visit-service"><strong>${escape(visit.service)}</strong><button type="button" class="invoice-link" data-action="print" data-id="${escape(visit.invoice_id)}">${escape(visit.invoice_id)} ↗</button></div><p><span>Diagnosis</span>${escape(visit.diagnosis || 'Not recorded')}</p><p class="visit-charge"><span>Charges</span><strong>${money(visit.charges + visit.additional,visit.currency)}</strong></p></article>`).join('') || '<p class="empty">No visits yet.</p>';
+  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All patients</button><header><div><h2>${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p class="primary-condition"><span>Primary condition</span><strong>${escape(patient.primary_condition || 'Not recorded')}</strong></p></div>${button('<span aria-hidden="true">+</span> Log new visit','patient-visit',patient.id,true)}</header><h3>Visit timeline</h3><div class="care-timeline">${timeline}</div></section>`;
 }
 function patientEditor() {
-  openEditor('Add patient',grid(input('Patient name','name','text','','required maxlength="160"'),input('Phone (optional)','phone','tel','','maxlength="48"'),input('Age in years','age','number','','required min="0" max="130" step="1"'),'<label>Gender<select name="gender">' + ['Not specified','Female','Male','Other'].map(option=>'<option>' + option + '</option>').join('') + '</select></label>') + '<label>Primary condition<textarea name="primaryCondition" rows="3" maxlength="2000"></textarea></label>','Save patient',async data=>{const result=await api('/api/patients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(data),age:Number(data.get('age'))})}); patients=result.patients; selectedPatientId=result.patient.id; render();});
+  openEditor('Add patient','<div class="patient-form-grid">' + input('Patient name','name','text','','required maxlength="160"') + input('Phone (optional)','phone','tel','','maxlength="48"') + input('Age in years','age','number','','required min="0" max="130" step="1"') + '<label>Gender<select name="gender">' + ['Not specified','Female','Male','Other'].map(option=>'<option>' + option + '</option>').join('') + '</select></label></div><label class="field-full">Primary condition<textarea name="primaryCondition" rows="3" maxlength="2000" placeholder="Diagnosis or ongoing clinical condition"></textarea></label>','Save patient',async data=>{const result=await api('/api/patients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(data),age:Number(data.get('age'))})}); patients=result.patients; selectedPatientId=result.patient.id; render();});
 }
 function careEditor(patientId) {
   const patient = patients.find(item=>item.id === patientId);
@@ -599,6 +599,7 @@ $('#preview-close').addEventListener('click',()=>$('#document-preview').close())
 $('#preview-print').addEventListener('click',()=>window.print());
 
 $('#close').addEventListener('click', () => $('#editor').close());
+$('#cancel').addEventListener('click', () => $('#editor').close());
 $('#form').addEventListener('input', () => { if ($('#draft-total')) updateTotal(); if ($('#care-total')) updateCareTotal(); });
 $('#form').addEventListener('submit', async event => {
   event.preventDefault();
