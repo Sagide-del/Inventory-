@@ -466,3 +466,12 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
 .record-list-compact{margin-top:10px;border:0;border-radius:0;background:transparent}
 .record-list-compact .record-row{min-height:52px;padding:7px 4px;border-radius:7px}
 .record-list-compact .record-primary strong,.record-list-compact .record-value strong{font-size:.92rem}
+
+.invoice-heading .invoice-brand{margin-bottom:16px}
+.invoice-identity-label{display:block;color:var(--muted);font-size:.73rem;margin-bottom:3px}
+.invoice-heading .invoice-issuer{font-size:1.08rem}
+.invoice-number{display:inline-block;color:#7e362b;background:#f4e7e0;padding:4px 9px;border-radius:7px;overflow-wrap:anywhere}
+.invoice-verification{margin-top:22px;padding:12px 14px;background:#f5f0e9;border:1px solid #e9dfd3;border-radius:9px;overflow-wrap:anywhere;break-inside:avoid}
+.invoice-verification p{margin:4px 0;font-size:.84rem;color:#50463e}
+.invoice-verification a{color:#80382b;font-size:.8rem}
+@media print{.invoice-verification{background:white}}

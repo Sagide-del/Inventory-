@@ -386,17 +386,19 @@ function invoicePaymentDetails(billing, id, instructions) {
     '</div>' + (instructions ? '<p>' + escape(instructions) + '</p>' : '') + '</section>';
 }
 
-function printDocument(id) {
+async function printDocument(id) {
   const d = [...state.quotes, ...state.sales].find(item => item.id === id);
   const billing = d.billing || state.settings.billing || {};
   const isQuote = id.startsWith('Q-');
   const title = isQuote ? 'Quotation' : 'Invoice';
   const contact = [d.businessAddress,d.businessEmail].filter(Boolean).map(escape).join('<br>');
   const payments = d.payments || [];
-  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="brand invoice-brand">${stockfolioMark} Stockfolio</div><strong class="invoice-issuer">${escape(d.business === 'Medstock' ? 'Stockfolio' : d.business)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
-    <div><h1>${title}</h1><strong>${escape(id)}</strong></div></div>
+  const printButton = $('#preview-print');
+  printButton.disabled = !isQuote;
+  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="brand invoice-brand">${stockfolioMark} Stockfolio</div><small class="invoice-identity-label">Issued by</small><strong class="invoice-issuer">${escape(d.business === 'Medstock' ? 'Stockfolio' : d.business)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
+    <div><h1>${title}</h1><strong class="invoice-number">${escape(id)}</strong></div></div>
     <div class="invoice-meta"><div><small>Bill to</small><strong>${escape(d.customer)}</strong><div>${escape(d.address)}</div></div>
-    <div><small>Issued</small><strong>${escape(d.date)}</strong>${d.quote ? '<div>Quote ' + escape(d.quote) + '</div>' : ''}${d.etimsReference ? '<div>eTIMS reference ' + escape(d.etimsReference) + '</div>' : ''}</div>
+    <div><small>Issued</small><strong>${shortDate(d.date)}</strong>${d.quote ? '<div>Quote ' + escape(d.quote) + '</div>' : ''}${d.etimsReference ? '<div>eTIMS reference ' + escape(d.etimsReference) + '</div>' : ''}</div>
     ${isQuote ? '' : '<div><small>Payment status</small>' + badge(paymentStatus(d),!d.paid) + '</div>'}</div>` +
     table(['Description','SKU / Batch','Qty','Rate','Amount'], d.lines.map(line => [
       '<strong>' + escape(line.name) + '</strong><small class="row-note">' + escape(line.unit) + '</small>',
@@ -407,7 +409,21 @@ function printDocument(id) {
     (payments.length ? '<h2>Payments received</h2>' + table(['Date','Method','Reference','Amount'],payments.map(p=>[
       escape(p.date),escape(p.mode),escape(p.reference || '—'),money(p.amount,d.currency)]),'') : '') +
     (!isQuote && balance(d) > 0 ? invoicePaymentDetails(billing,id,d.paymentInstructions) : '');
-  $('#document-preview').showModal();
+  const preview = $('#document-preview');
+  if (!isQuote) $('#paper').insertAdjacentHTML('beforeend','<section class="invoice-verification" aria-live="polite"><strong>Verify this invoice</strong><p>Preparing your verification link…</p></section>');
+  const verificationBlock = $('#paper .invoice-verification');
+  preview.showModal();
+  if (isQuote) return;
+  try {
+    const result = await api('/api/invoices/' + encodeURIComponent(id) + '/verification');
+    if (!verificationBlock.isConnected) return;
+    const url = new URL(result.path,window.location.origin);
+    verificationBlock.innerHTML = '<strong>Verify this invoice</strong><p>Open this link to check the issuing business, invoice number, date and total.</p>' +
+      '<a target="_blank" rel="noopener noreferrer" href="' + escape(url.href) + '">' + escape(url.href) + '</a>';
+    printButton.disabled = false;
+  } catch {
+    if (verificationBlock.isConnected) verificationBlock.querySelector('p').textContent = 'Could not load verification. Close this preview and try again.';
+  }
 }
 
 function settingsEditor() {

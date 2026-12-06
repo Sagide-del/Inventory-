@@ -1,5 +1,5 @@
 import {createServer} from 'node:http';
-import {randomUUID, timingSafeEqual, createHash, randomBytes} from 'node:crypto';
+import {randomUUID, timingSafeEqual, createHash, randomBytes, createHmac} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync, readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
@@ -13,6 +13,35 @@ db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT 
 db.prepare('INSERT OR IGNORE INTO workspace VALUES (1, ?)').run(JSON.stringify(initialState));
 const get = db.prepare('SELECT state FROM workspace WHERE id=1');
 const save = db.prepare('UPDATE workspace SET state=? WHERE id=1');
+db.exec('CREATE TABLE IF NOT EXISTS invoice_signing (id INTEGER PRIMARY KEY CHECK(id=1), key BLOB NOT NULL)');
+db.prepare('INSERT OR IGNORE INTO invoice_signing VALUES (1, ?)').run(randomBytes(32));
+const invoiceKey = db.prepare('SELECT key FROM invoice_signing WHERE id=1').get().key;
+const findInvoice = id => JSON.parse(get.get().state).sales.find(invoice => invoice.id === id);
+const invoiceIssuer = invoice => invoice.business === 'Medstock' ? 'Stockfolio' : invoice.business;
+const invoiceSignature = invoice => createHmac('sha256',invoiceKey)
+  .update(JSON.stringify(['stockfolio-invoice-v1',invoice.id,invoice.business,invoice.customer,invoice.date,invoice.currency,invoice.lines]))
+  .digest('base64url').slice(0,32);
+const htmlText = value => String(value ?? '').replace(/[&<>"']/g,char=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+})[char]);
+
+function verificationPage(invoice) {
+  let result = '<h1>Invoice could not be verified</h1><p>Check the link or ask the issuing business for a fresh copy.</p>';
+  if (invoice) {
+    const amount = invoice.lines.reduce((sum,line)=>sum + line.qty * line.price,0);
+    const formatted = new Intl.NumberFormat('en',{style:'currency',currency:invoice.currency,currencyDisplay:'code',
+      minimumFractionDigits:2,maximumFractionDigits:2}).format(amount/100);
+    const fields = [['Invoice number',invoice.id],['Issuing business',invoiceIssuer(invoice)],['Date issued',invoice.date],
+      ['Invoice total',formatted],['eTIMS reference',invoice.etimsReference]].filter(([,value])=>value);
+    result = '<h1>Invoice verified</h1><p>This invoice number and the details below match the Stockfolio record.</p><dl>' +
+      fields.map(([label,value])=>'<dt>' + label + '</dt><dd>' + htmlText(value) + '</dd>').join('') +
+      '</dl><p>Confirm payment instructions with the issuing business before sending money.</p>';
+  }
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>Invoice verification | Stockfolio</title><style>body{margin:0;background:#f4efe9;color:#28241f;font:1rem system-ui,sans-serif;padding:20px}main{max-width:530px;margin:8vh auto;padding:26px;background:#fffefa;border:1px solid #e7ded3;border-radius:18px}strong{color:#80382b;font-family:Georgia,serif;font-size:1.3rem}h1{font-size:1.75rem}p{line-height:1.5}dl{display:grid;gap:10px;grid-template-columns:1fr 1fr;border-block:1px solid #e7ded3;padding:15px 0}dt{color:#61564b}dd{margin:0;text-align:right;font-weight:700;overflow-wrap:anywhere}</style>' +
+    '<main><strong>Stockfolio</strong>' + result + '</main></html>';
+}
+
 const password = process.env.MEDSTOCK_PASSWORD;
 const host = process.env.HOST || '127.0.0.1';
 if ((host !== '127.0.0.1' && host !== '::1') && !password) throw Error('Set MEDSTOCK_PASSWORD before binding to a network interface.');
@@ -57,6 +86,14 @@ const server = createServer(async (req,res) => {
   res.setHeader('Cache-Control','no-store');
   const json = (status, data) => res.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify(data));
   const path = (req.url || '').split('?')[0];
+  const verification = /^\/verify\/invoice\/(INV-\d+)\/([A-Za-z0-9_-]{32})$/.exec(path);
+  if (req.method === 'GET' && path.startsWith('/verify/invoice/')) {
+    const invoice = verification && findInvoice(verification[1]);
+    const valid = invoice && timingSafeEqual(Buffer.from(invoiceSignature(invoice)),Buffer.from(verification[2]));
+    return res.writeHead(valid ? 200 : 404,{
+      'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'
+    }).end(verificationPage(valid ? invoice : null));
+  }
   const headerToken = req.headers['x-stockfolio-session'];
   const token = tabSessions && typeof headerToken === 'string' && /^[a-f0-9]{64}$/.test(headerToken) ? headerToken : sessionKey(req);
   const signedIn = !password || (sessions.get(token) || 0) > Date.now();
@@ -111,6 +148,12 @@ const server = createServer(async (req,res) => {
     } catch (error) {
       return json(400,{error:error.message});
     }
+  }
+  const verificationRequest = /^\/api\/invoices\/(INV-\d+)\/verification$/.exec(path);
+  if (req.method === 'GET' && verificationRequest) {
+    const invoice = findInvoice(verificationRequest[1]);
+    if (!invoice) return json(404,{error:'Invoice not found.'});
+    return json(200,{path:'/verify/invoice/' + invoice.id + '/' + invoiceSignature(invoice)});
   }
   if (req.method === 'GET' && path === '/api/state') return json(200,JSON.parse(get.get().state));
   if (req.method === 'POST' && path === '/api/actions') {
