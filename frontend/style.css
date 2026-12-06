@@ -831,3 +831,43 @@ body{background:var(--app-bg)}
   .home-care-page .workspace-heading { flex-wrap:wrap; }
   .home-care-page .workspace-title { flex-basis:100%; }
 }
+
+.sidebar-account {
+  display:grid;
+  grid-template-columns:40px minmax(0,1fr);
+  gap:10px;
+  align-items:start;
+  margin-top:auto;
+  padding:16px 7px 0;
+  border-top:1px solid #e2e8f0;
+}
+.sidebar-avatar {
+  display:grid;
+  place-items:center;
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  background:#eff6ff;
+  color:#0056d2;
+  font-weight:750;
+}
+.sidebar-account-info { display:grid; justify-items:start; gap:2px; min-width:0; }
+#sidebar-account-name { font-size:.9rem; font-weight:750; overflow-wrap:anywhere; }
+.sidebar-logout {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 0;
+  background:transparent;
+  color:#475569;
+  font-size:.8rem;
+}
+.sidebar-logout:hover { color:#b91c1c; background:transparent; text-decoration:underline; }
+.sidebar-logout svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+@media screen and (min-width:861px) {
+  .appbar { overflow-y:auto; }
+  .account-options [data-logout] { display:none; }
+}
+@media screen and (max-width:860px) {
+  .sidebar-account { display:none; }
+}

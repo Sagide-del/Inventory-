@@ -1079,7 +1079,11 @@ async function loadCareSummary() {
   } catch { /* The operations dashboard remains available independently. */ }
 }
 
-async function loadWorkspace() {
+async function loadWorkspace(session) {
+  const accountName = session.accountName || 'Workspace account';
+  $('#sidebar-account-name').textContent = accountName;
+  $('.sidebar-avatar').textContent = Array.from(accountName.trim())[0]?.toUpperCase() || '';
+  for (const button of document.querySelectorAll('[data-logout]')) button.hidden = session.local;
   state = await api('/api/state');
   $('#login').hidden = true;
   $('.shell').hidden = false;
@@ -1107,7 +1111,7 @@ $('#login-form').addEventListener('submit',async event=>{
       throw Error('Medistra Therapeutics could not start a session. Reload this page and try again.');
     }
     form.reset();
-    await loadWorkspace();
+    await loadWorkspace(session);
   } catch(error) {
     $('#login-error').textContent = error.message;
   } finally {
@@ -1140,7 +1144,7 @@ if (accountMenu) {
     }
   });
 }
-$('#logout').addEventListener('click',async()=>{
+async function logout() {
   try {
     await api('/api/logout',{method:'POST'});
     setTabToken('');
@@ -1148,11 +1152,11 @@ $('#logout').addEventListener('click',async()=>{
   } catch(error) {
     window.alert(error.message);
   }
-});
+}
+for (const button of document.querySelectorAll('[data-logout]')) button.addEventListener('click',logout);
 api('/api/session').then(session=>{
-  $('#logout').hidden = session.local;
   $('#google-option').hidden = !session.googleEnabled;
-  if (session.signedIn) return loadWorkspace();
+  if (session.signedIn) return loadWorkspace(session);
   setTabToken('');
   const status = new URLSearchParams(window.location.search).get('google_signin');
   if (status) {

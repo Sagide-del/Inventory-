@@ -322,7 +322,7 @@ const server = createServer(async (req,res) => {
   const headerToken = req.headers['x-stockfolio-session'];
   const token = tabSessions && typeof headerToken === 'string' && /^[a-f0-9]{64}$/.test(headerToken) ? headerToken : sessionKey(req);
   const signedIn = local || Boolean(token && (readSession.get(tokenHash(token))?.expires || 0) > Date.now());
-  if (req.method === 'GET' && path === '/api/session') return json(200,{signedIn,local,googleEnabled:Boolean(google)});
+  if (req.method === 'GET' && path === '/api/session') return json(200,{signedIn,local,googleEnabled:Boolean(google),...(signedIn ? {accountName:local ? 'Local workspace' : user} : {})});
   if (req.method === 'GET' && google && path === '/api/auth/google') {
     const {location,cookie} = google.start();
     if (cookie) res.setHeader('Set-Cookie',cookie);
