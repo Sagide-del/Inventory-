@@ -418,6 +418,17 @@ const server = createServer(async (req,res) => {
       return json(201,{patient:{id,...patient},patients:patientProfiles()});
     } catch (error) { return json(400,{error:error.message}); }
   }
+  const patientPath = path.match(/^\/api\/patients\/([a-f0-9-]+)$/);
+  if (req.method === 'PATCH' && patientPath) {
+    try {
+      const id = patientPath[1];
+      const patient = checkPatient(await body(req,20000));
+      const result = db.prepare('UPDATE patients SET name=?,phone=?,age=?,gender=?,primary_condition=? WHERE id=?')
+        .run(patient.name,patient.phone,patient.age,patient.gender,patient.primaryCondition,id);
+      if (!result.changes) return json(404,{error:'Patient not found.'});
+      return json(200,{patient:{id,...patient},patients:patientProfiles()});
+    } catch (error) { return json(400,{error:error.message}); }
+  }
   if (req.method === 'GET' && path === '/api/care') return json(200,patientProfiles());
   if (req.method === 'POST' && path === '/api/care') {
     try {

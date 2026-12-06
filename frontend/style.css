@@ -392,7 +392,7 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
 
 /* Inventory register */
 .nav-short{display:none}
-.register-tools{position:sticky;top:var(--appbar-height,73px);z-index:4;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0;background:#faf9f7}
+.register-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0;background:#faf9f7}
 .register-search{min-width:0}
 .register-search input{height:44px;font-size:16px;padding-inline:12px;border-radius:10px;background:#fffefa}
 .visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
@@ -428,7 +428,6 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
   .inventory-page main{padding-bottom:calc(137px + env(safe-area-inset-bottom))}
 }
 
-.record-page .workspace-heading{position:sticky;top:var(--appbar-height,73px);z-index:3;background:#faf9f7}
 .record-page .workspace-heading h1{margin:0}
 .record-tools{display:grid;gap:9px;margin:8px 0 12px}
 .record-filters{display:flex;flex-wrap:wrap;gap:5px}
@@ -595,4 +594,14 @@ body{background:var(--app-bg)}
   .register-row:has(>.register-menu[open])>.register-menu summary{margin-left:auto}
   .register-row .register-menu-options{position:static;grid-template-columns:repeat(2,minmax(0,1fr));box-shadow:none;margin-top:4px;min-width:0}
   .register-row .register-menu-options button{white-space:normal;padding-inline:6px;scroll-margin-block:180px 150px}
+}
+
+.patient-profile>header{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.patient-profile header h2,.primary-condition strong{overflow-wrap:anywhere}
+.patient-profile .primary-condition{display:grid;gap:4px}
+.patient-profile .patient-actions{display:flex;flex-wrap:wrap;gap:8px;max-width:260px}
+.patient-actions button{white-space:nowrap}
+@media screen and (max-width:620px){
+  .patient-profile>header{grid-template-columns:minmax(0,1fr)}
+  .patient-profile .patient-actions{max-width:none}
 }

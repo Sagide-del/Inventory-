@@ -362,10 +362,29 @@ function patientProfile(id) {
     return `<div><h4>${displayDay(date,{month:'short',year:'numeric'})}</h4>${calendarGrid(date,[...appointments,...history],true)}</div>`;
   }).join('');
   const timeline = patient.visits.map(visit=>`<article class="care-timeline-item"><div class="visit-date"><span class="visit-icon" aria-hidden="true">+</span><strong>${shortDate(visit.date)}</strong><span class="visit-state">Visit logged</span></div><div class="visit-service"><strong>${escape(visit.service)}</strong><button type="button" class="invoice-link" data-action="print" data-id="${escape(visit.invoice_id)}">${escape(visit.invoice_id)} ↗</button></div><p><span>Diagnosis</span>${escape(visit.diagnosis || 'Not recorded')}</p><p class="visit-charge"><span>Charges</span><strong>${money(visit.charges + visit.additional,visit.currency)}</strong></p></article>`).join('') || '<p class="empty">No visits yet.</p>';
-  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All patients</button><header><div><h2>${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + ' · ' + careTime(next.time) : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(patient.primary_condition || 'Not recorded')}</strong></p></div>${button('<span aria-hidden="true">+</span> Log new visit','patient-visit',patient.id,true)}${button('Schedule visit','care-schedule',patient.id)}</header><h3>Visit calendar</h3><div class="patient-calendars">${patientCalendar}</div><h3>Visit timeline</h3><div class="care-timeline">${timeline}</div></section>`;
+  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All patients</button><header><div><h2>${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + ' · ' + careTime(next.time) : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(patient.primary_condition || 'Not recorded')}</strong></p></div><div class="patient-actions">${button('Log new visit','patient-visit',patient.id,true)}${button('Schedule visit','care-schedule',patient.id)}${button('Edit patient','patient-edit',patient.id)}</div></header><h3>Visit calendar</h3><div class="patient-calendars">${patientCalendar}</div><h3>Visit timeline</h3><div class="care-timeline">${timeline}</div></section>`;
 }
-function patientEditor() {
-  openEditor('Add patient','<div class="patient-form-grid">' + input('Patient name','name','text','','required maxlength="160"') + input('Phone (optional)','phone','tel','','maxlength="48"') + input('Age in years','age','number','','required min="0" max="130" step="1"') + '<label>Gender<select name="gender">' + ['Not specified','Female','Male','Other'].map(option=>'<option>' + option + '</option>').join('') + '</select></label></div><label class="field-full">Primary condition<textarea name="primaryCondition" rows="3" maxlength="2000" placeholder="Diagnosis or ongoing clinical condition"></textarea></label>','Save patient',async data=>{const result=await api('/api/patients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(data),age:Number(data.get('age'))})}); patients=result.patients; selectedPatientId=result.patient.id; render();});
+function patientEditor(id) {
+  const patient = patients.find(item=>item.id === id);
+  const fields = '<div class="patient-form-grid">' +
+    input('Patient name','name','text',patient?.name,'required maxlength="160"') +
+    input('Phone (optional)','phone','tel',patient?.phone,'maxlength="48"') +
+    input('Age in years','age','number',patient?.age,'required min="0" max="130" step="1"') +
+    '<label>Gender<select name="gender">' + ['Not specified','Female','Male','Other'].map(option=>
+      '<option' + (option === patient?.gender ? ' selected' : '') + '>' + option + '</option>'
+    ).join('') + '</select></label></div>' +
+    '<label class="field-full">Primary condition<textarea name="primaryCondition" rows="3" maxlength="2000" placeholder="Diagnosis or ongoing clinical condition">' +
+    escape(patient?.primary_condition || '') + '</textarea></label>';
+  openEditor(patient ? 'Edit patient' : 'Add patient',fields,'Save patient',async data=>{
+    const result = await api(patient ? '/api/patients/' + encodeURIComponent(patient.id) : '/api/patients',{
+      method:patient ? 'PATCH' : 'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...Object.fromEntries(data),age:Number(data.get('age'))})
+    });
+    patients = result.patients;
+    selectedPatientId = result.patient.id;
+    render();
+  });
 }
 function careEditor(patientId,appointmentId = '') {
   const patient = patients.find(item=>item.id === patientId);
@@ -899,7 +918,8 @@ document.addEventListener('click', event => {
   }
   const actions = {
     'care-edit': () => patientEditor(),
-    'patient-new': patientEditor,
+    'patient-new': () => patientEditor(),
+    'patient-edit': () => patientEditor(id),
     'care-view': () => { careView = id; render(); },
     'care-month': () => { careDay = shiftedMonth(careDay || today(),Number(id)); render(); },
     'care-day': () => { careDay = id; render(); },
@@ -1040,10 +1060,6 @@ document.addEventListener('keydown',event=>{
     menu.querySelector('summary').focus();
   }
 });
-const appbar = $('.appbar');
-new ResizeObserver(() => {
-  $('.shell').style.setProperty('--appbar-height',appbar.offsetHeight + 'px');
-}).observe(appbar);
 const accountMenu = $('.account-menu');
 if (accountMenu) {
   document.addEventListener('click',event=>{
