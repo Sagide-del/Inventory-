@@ -59,7 +59,14 @@ const host = process.env.HOST || '127.0.0.1';
 if ((host !== '127.0.0.1' && host !== '::1') && !password) throw Error('Set MEDSTOCK_PASSWORD before binding to a network interface.');
 const hash = text => createHash('sha256').update(text).digest();
 const user = process.env.MEDSTOCK_USER || 'medstock';
-const sessions = new Map();
+db.exec('CREATE TABLE IF NOT EXISTS auth_sessions (token_hash BLOB PRIMARY KEY, expires INTEGER NOT NULL)');
+const readSession = db.prepare('SELECT expires FROM auth_sessions WHERE token_hash=?');
+const addSession = db.prepare('INSERT INTO auth_sessions VALUES (?,?)');
+const revokeSession = db.prepare('DELETE FROM auth_sessions WHERE token_hash=?');
+const pruneSessions = db.prepare('DELETE FROM auth_sessions WHERE expires<=?');
+const authConfiguration = hash(JSON.stringify([user,password,process.env.STOCKFOLIO_GOOGLE_CLIENT_ID,
+  process.env.STOCKFOLIO_GOOGLE_CLIENT_SECRET,process.env.STOCKFOLIO_GOOGLE_ALLOWED_EMAILS,process.env.STOCKFOLIO_PUBLIC_ORIGIN]));
+const tokenHash = token => createHmac('sha256',authConfiguration).update(token).digest();
 const tabSessions = process.env.MEDSTOCK_TAB_SESSIONS === '1';
 let failures = 0;
 let resetFailures = 0;
@@ -69,9 +76,10 @@ const sessionCookie = (value, age) => cookieName + '=' + value + '; Path=/; Http
   (process.env.MEDSTOCK_SECURE_COOKIE === '1' ? '; Secure' : '');
 function createSession(previous) {
   const now = Date.now();
-  for (const [key,expiry] of sessions) if (expiry <= now || key === previous) sessions.delete(key);
+  pruneSessions.run(now);
+  if (previous) revokeSession.run(tokenHash(previous));
   const next = randomBytes(32).toString('hex');
-  sessions.set(next,now + 12 * 60 * 60 * 1000);
+  addSession.run(tokenHash(next),now + 12 * 60 * 60 * 1000);
   return next;
 }
 db.exec('CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL, date TEXT NOT NULL, data BLOB NOT NULL)');
@@ -313,7 +321,7 @@ const server = createServer(async (req,res) => {
   }
   const headerToken = req.headers['x-stockfolio-session'];
   const token = tabSessions && typeof headerToken === 'string' && /^[a-f0-9]{64}$/.test(headerToken) ? headerToken : sessionKey(req);
-  const signedIn = local || (sessions.get(token) || 0) > Date.now();
+  const signedIn = local || Boolean(token && (readSession.get(tokenHash(token))?.expires || 0) > Date.now());
   if (req.method === 'GET' && path === '/api/session') return json(200,{signedIn,local,googleEnabled:Boolean(google)});
   if (req.method === 'GET' && google && path === '/api/auth/google') {
     const {location,cookie} = google.start();
@@ -349,7 +357,7 @@ const server = createServer(async (req,res) => {
     }
   }
   if (req.method === 'POST' && path === '/api/logout') {
-    sessions.delete(token);
+    if (token) revokeSession.run(tokenHash(token));
     res.setHeader('Set-Cookie',sessionCookie('',0));
     return json(200,{signedIn:false});
   }
