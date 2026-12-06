@@ -475,3 +475,11 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
 .invoice-verification p{margin:4px 0;font-size:.84rem;color:#50463e}
 .invoice-verification a{color:#80382b;font-size:.8rem}
 @media print{.invoice-verification{background:white}}
+
+.invoice-logo-mark{width:30px;height:28px;flex:none;display:block}
+.invoice-verification:has(.invoice-qr){display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:12px}
+.invoice-qr{display:block;width:120px;height:120px}
+.invoice-qr img{display:block;width:100%;height:100%}
+@media print{
+  .invoice-logo-mark,.invoice-qr img{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}

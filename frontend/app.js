@@ -39,7 +39,10 @@ const receivedTotal = doc => doc.paid && !doc.payments?.length ? total(doc) :
   (doc.payments || []).reduce((sum,payment) => sum + payment.amount,0);
 const balance = doc => total(doc) - receivedTotal(doc);
 const paymentStatus = doc => doc.paid ? 'Paid' : receivedTotal(doc) ? 'Part paid' : 'Unpaid';
-const stockfolioMark = '<span class="folio-mark" aria-hidden="true"><i></i><i></i><i></i></span>';
+const stockfolioMark = `<svg class="invoice-logo-mark" aria-hidden="true" viewBox="0 0 30 28">
+  <path fill="none" stroke="#252320" stroke-width="1.25" d="M3 15v11m2-12v11m2-12v12m3-15v14m2-15v14m2-15v14m3-17v16m2-17v17"/>
+  <path fill="#ae6246" d="m22 4 6-3v22l-6 3z"/>
+</svg>`;
 const paymentModes = ['M-Pesa','Bank transfer','Cash','Card','Other'];
 const money = (cents, currency = state.settings.currency) =>
   new Intl.NumberFormat('en', {style:'currency', currency, currencyDisplay:'code', minimumFractionDigits:2, maximumFractionDigits:2}).format(cents / 100);
@@ -410,7 +413,7 @@ async function printDocument(id) {
       escape(p.date),escape(p.mode),escape(p.reference || '—'),money(p.amount,d.currency)]),'') : '') +
     (!isQuote && balance(d) > 0 ? invoicePaymentDetails(billing,id,d.paymentInstructions) : '');
   const preview = $('#document-preview');
-  if (!isQuote) $('#paper').insertAdjacentHTML('beforeend','<section class="invoice-verification" aria-live="polite"><strong>Verify this invoice</strong><p>Preparing your verification link…</p></section>');
+  if (!isQuote) $('#paper').insertAdjacentHTML('beforeend','<section class="invoice-verification" aria-live="polite"><strong>Verify this invoice</strong><p>Preparing your verification QR code…</p></section>');
   const verificationBlock = $('#paper .invoice-verification');
   preview.showModal();
   if (isQuote) return;
@@ -418,8 +421,15 @@ async function printDocument(id) {
     const result = await api('/api/invoices/' + encodeURIComponent(id) + '/verification');
     if (!verificationBlock.isConnected) return;
     const url = new URL(result.path,window.location.origin);
-    verificationBlock.innerHTML = '<strong>Verify this invoice</strong><p>Open this link to check the issuing business, invoice number, date and total.</p>' +
-      '<a target="_blank" rel="noopener noreferrer" href="' + escape(url.href) + '">' + escape(url.href) + '</a>';
+    const qr = qrcode(0,'M');
+    qr.addData(url.href);
+    qr.make();
+    const image = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qr.createSvgTag(4,16));
+    verificationBlock.innerHTML = '<a class="invoice-qr" target="_blank" rel="noopener noreferrer" href="' + escape(url.href) +
+      '"><img width="120" height="120" src="' + image + '" alt="Scan or open the invoice verification page"></a>' +
+      '<div><strong>Verify this invoice</strong><p>Scan this code to check the issuing business, invoice number, date and total.</p></div>';
+    await verificationBlock.querySelector('img').decode();
+    if (!verificationBlock.isConnected) return;
     printButton.disabled = false;
   } catch {
     if (verificationBlock.isConnected) verificationBlock.querySelector('p').textContent = 'Could not load verification. Close this preview and try again.';

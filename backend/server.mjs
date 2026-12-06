@@ -31,7 +31,8 @@ function verificationPage(invoice) {
     const amount = invoice.lines.reduce((sum,line)=>sum + line.qty * line.price,0);
     const formatted = new Intl.NumberFormat('en',{style:'currency',currency:invoice.currency,currencyDisplay:'code',
       minimumFractionDigits:2,maximumFractionDigits:2}).format(amount/100);
-    const fields = [['Invoice number',invoice.id],['Issuing business',invoiceIssuer(invoice)],['Date issued',invoice.date],
+    const fields = [['Invoice number',invoice.id],['Issuing business',invoiceIssuer(invoice)],
+      ['Business address',invoice.businessAddress],['Business email',invoice.businessEmail],['Date issued',invoice.date],
       ['Invoice total',formatted],['eTIMS reference',invoice.etimsReference]].filter(([,value])=>value);
     result = '<h1>Invoice verified</h1><p>This invoice number and the details below match the Stockfolio record.</p><dl>' +
       fields.map(([label,value])=>'<dt>' + label + '</dt><dd>' + htmlText(value) + '</dd>').join('') +
@@ -63,6 +64,7 @@ const fileBytes = db.prepare('SELECT COALESCE(SUM(size),0) AS size FROM files');
 const frontend = fileURLToPath(new URL('../frontend', import.meta.url));
 const assets = new Map([
   ['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript']],
+  ['/vendor/qrcode-generator.js',['vendor/qrcode-generator.js','text/javascript']],
   ['/dashboard.js',['dashboard.js','text/javascript']], ['/import.js',['import.js','text/javascript']],
   ['/style.css',['style.css','text/css']], ['/inventory-template.csv',['inventory-template.csv','text/csv']],
   ['/inventory-still-life.webp',['inventory-still-life.webp','image/webp']],
