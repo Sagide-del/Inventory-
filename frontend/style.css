@@ -259,7 +259,6 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
 .login-intro h1{font-family:var(--folio-display);font-weight:600;line-height:1.13;letter-spacing:-.045em;font-size:clamp(2rem,3.7vw,3.28rem);color:#fff9f0}
 .login-intro p{color:#e1dbd3;font-size:1.08rem;margin:16px 0 0;line-height:1.55;max-width:24rem}
 .login-brand{grid-column:1;grid-row:1;min-height:520px;padding-bottom:0}
-.login-art{display:block;width:calc(100% + clamp(60px,9.6vw,116px));max-width:none;height:auto;aspect-ratio:3/2;object-fit:cover;object-position:center 54%;margin:10px calc(-1 * clamp(30px,4.8vw,58px)) 0;mask-image:linear-gradient(to bottom,transparent 0,#000 20%,#000 94%,transparent 100%)}
 .login-form{grid-column:2;grid-row:1;align-self:center;gap:14px;padding:clamp(30px,4.8vw,58px);background:#faf9f7}
 .login-form-heading{margin-bottom:5px}
 .login-form h2{font-size:clamp(1.75rem,3vw,2.12rem);font-weight:750}
@@ -284,7 +283,6 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
   .login-brand{min-height:0;padding:24px}
   .login-intro h1{font-size:clamp(1.75rem,5vw,2.35rem)}
   .login-intro p{font-size:.95rem;margin-top:9px}
-  .login-art{display:none}
   .login-form{padding:24px}
 }
 @media(prefers-reduced-motion:reduce){.login-form .login-input input{transition:none}}
@@ -758,14 +756,17 @@ body{background:var(--app-bg)}
   letter-spacing:-.045em;
 }
 #login .login-intro p { max-width:39ch; margin:14px 0 0; color:#e2e8f0; font-size:1rem; }
-#login .login-art {
-  width:100%;
-  height:auto;
-  margin:0;
-  border-radius:14px;
-  mask-image:none;
-  object-position:center;
+#login .login-logo-tile {
+  display:grid;
+  place-items:center;
+  width:clamp(150px,19vw,224px);
+  aspect-ratio:1;
+  padding:18px;
+  background:#fff;
+  border:1px solid #e2e8f0;
+  border-radius:22px;
 }
+#login .login-logo-tile img { display:block; width:100%; max-width:152px; height:auto; }
 #login-form {
   width:min(100%,492px);
   max-width:none;

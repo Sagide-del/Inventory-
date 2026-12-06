@@ -290,7 +290,6 @@ const assets = new Map([
   ['/vendor/qrcode-generator.js',['vendor/qrcode-generator.js','text/javascript']],
   ['/dashboard.js',['dashboard.js','text/javascript']], ['/import.js',['import.js','text/javascript']],
   ['/style.css',['style.css','text/css']], ['/inventory-template.csv',['inventory-template.csv','text/csv']],
-  ['/clinical-home-care.webp',['clinical-home-care.webp','image/webp']],
   ['/plus-jakarta-sans.woff2',['plus-jakarta-sans.woff2','font/woff2']],
   ['/playfair.woff2',['playfair.woff2','font/woff2']], ['/outfit.woff2',['outfit.woff2','font/woff2']], ['/dm-sans.woff2',['dm-sans.woff2','font/woff2']]
 ]);
