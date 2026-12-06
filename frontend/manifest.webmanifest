@@ -3,7 +3,7 @@
   "name": "Medistra Therapeutics",
   "short_name": "Medistra",
   "description": "Inventory, quotes and invoices",
-  "start_url": "/",
+  "start_url": "/staff",
   "scope": "/",
   "display": "standalone",
   "background_color": "#F9FAFB",

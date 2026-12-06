@@ -1,5 +1,35 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0056D2"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><title>Medistra Therapeutics | Inventory, quotes and invoices</title><link rel="stylesheet" href="style.css">
-<body><section id="login" class="login" hidden>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0056D2"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><title>Medistra Therapeutics | Wound Care, Home Care &amp; Medical Equipment in Eldoret</title><link rel="stylesheet" href="style.css">
+<body>
+<div id="public-site" class="public-site">
+<header class="public-header">
+  <a class="public-brand" href="/"><img src="/medistra-logo-original.png" alt="" width="48" height="36"><span>Medistra Therapeutics</span></a>
+  <nav aria-label="Public navigation"><a href="#services">Our Services</a><a href="#home-care">Home Care</a><a href="#products">Products</a><a href="#contact">Contact</a></nav>
+  <a href="/staff" class="public-cta" data-staff-entry>Staff Portal Sign In</a>
+</header>
+<main>
+  <section class="public-hero" aria-labelledby="public-title">
+    <div class="public-hero-copy">
+      <p class="public-eyebrow">Medistra Therapeutics Ltd</p>
+      <h1 id="public-title">Advanced Wound Care &amp; Home Based Care, delivered with precision.</h1>
+      <p>Dealers in Non-Pharm Consumables, Medical Equipment, and Prosthetics. We bring clinical excellence directly to you.</p>
+      <div class="public-action"><a href="/staff" class="public-cta" data-staff-entry>Access Staff Workspace <span aria-hidden="true">↗</span></a></div>
+    </div>
+    <img class="public-hero-image" src="/medistra-care.webp" width="1200" height="800" alt="Illustrative image of a nurse preparing dressing supplies">
+  </section>
+  <section class="public-services" id="services">
+    <h2>Our services</h2>
+    <div class="public-service-grid">
+      <article><h3>Advanced Wound Care</h3><p>VAC therapy, wound dressings, and skin substitutes.</p></article>
+      <article id="home-care"><h3>Home Based Care</h3><p>Nursing visits, clinical assessment, and wound management in the comfort of your home.</p></article>
+      <article id="products"><h3>Medical Equipment</h3><p>VAC machine sales and rentals, prosthetics, and compression dressings.</p></article>
+    </div>
+  </section>
+</main>
+<footer class="public-contact" id="contact"><div><h2>Contact Medistra</h2><p>Operating from Daima Towers M4, Eldoret.</p></div><a href="tel:+254716548182">0716 548 182</a></footer>
+</div>
+<dialog id="staff-dialog" aria-label="Staff portal sign in">
+<button type="button" id="staff-close" aria-label="Close staff sign-in">×</button>
+<section id="login" class="login" hidden>
 <form id="login-form" class="login-form">
   <div class="login-form-brand"><img src="/medistra-logo-original.png" alt="Medistra Therapeutics" width="152" height="113"></div>
   <label>Username<span class="login-input"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8" r="3.25"/><path d="M5 20v-1.5a7 7 0 0 1 14 0V20"/></svg><input name="username" autocomplete="username" required></span></label>
@@ -9,8 +39,8 @@
   <button class="primary">Sign in</button>
   <div id="google-option" class="google-option" hidden><span class="login-divider">or</span><a href="/api/auth/google" class="google-login">Continue with Google</a></div>
 </form>
-</section><div class="shell" hidden><header class="appbar">
-<a class="brand" href="/"><img class="brand-logo" src="/medistra-logo-original.png" alt=""> Medistra Therapeutics</a>
+</section></dialog><div class="shell" hidden><header class="appbar">
+<a class="brand" href="/staff"><img class="brand-logo" src="/medistra-logo-original.png" alt=""> Medistra Therapeutics</a>
 <nav aria-label="Workspace" class="workspace-nav"><button data-page="Overview"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 11 9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Overview</span></button><button data-page="Inventory"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Inventory</span></button><button data-page="Sales"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 2 5-6"/></svg><span>Sales</span></button><button data-page="Home Care"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-10.2C5 8 6.9 6 9.3 6c1.4 0 2.3.6 2.7 1.5C12.4 6.6 13.3 6 14.7 6 17.1 6 19 8 19 10.8 19 16.6 12 21 12 21zM12 9v5M9.5 11.5h5"/></svg><span>Home Care</span></button><button data-page="Payments"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Payments</span></button></nav>
 <div class="sidebar-account" aria-label="Workspace account">
   <span class="sidebar-avatar" aria-hidden="true"></span>
