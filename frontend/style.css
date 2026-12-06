@@ -465,67 +465,6 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
 
 .health-basis{font-size:.67rem;color:var(--muted);text-align:center;line-height:1.25;margin-top:2px}
 
-/* Medistra Therapeutics design system: medical blue for actions, vitality green for positive states. */
-:root{
-  --medistra-blue:#0056D2;
-  --medistra-blue-dark:#0047AC;
-  --medistra-blue-soft:#EAF2FF;
-  --medistra-green:#2E9B57;
-  --medistra-green-dark:#18733A;
-  --medistra-green-soft:#EAF7EF;
-  --medistra-amber:#F59E0B;
-  --medistra-amber-soft:#FFF7E6;
-  --medistra-red:#DC2626;
-  --medistra-red-soft:#FEECEC;
-  --ink:#111827;
-  --muted:#6B7280;
-  --line:#E5E7EB;
-  --surface:#FFFFFF;
-  --app-bg:#F9FAFB;
-  --teal:var(--medistra-blue);
-  --folio-brick:var(--medistra-blue);
-  background:var(--app-bg);
-  color:var(--ink);
-}
-body{background:var(--app-bg);color:var(--ink)}
-.shell,.login,.login-form,.panel,.card,dialog,.account-options,.register-list,.record-list,.register-menu-options{background:var(--surface)}
-.primary,.login-form button.primary{background:var(--medistra-blue);color:#fff}
-.primary:hover,.login-form button.primary:hover{background:var(--medistra-blue-dark);box-shadow:0 4px 12px #0056d233}
-.primary:active,.login-form button.primary:active{background:#003C91}
-button:focus-visible,input:focus-visible,select:focus-visible,.account-menu summary:focus-visible,.register-menu summary:focus-visible{outline-color:var(--medistra-blue)}
-.login-form .login-input input:focus{border-color:var(--medistra-blue);box-shadow:0 0 0 3px #0056d21f}
-.login-input:focus-within svg{color:var(--medistra-blue)}
-.password-help summary{color:var(--medistra-blue)}
-.appbar{background:var(--surface);border-color:var(--line)}
-.appbar .brand,.login-form-brand .brand{color:#003F9A}
-.brand-logo{filter:drop-shadow(0 1px 1px #003f9a20)}
-.appbar nav button[aria-current=page]{background:var(--medistra-blue-soft);color:var(--medistra-blue-dark)}
-.account-menu summary{background:var(--medistra-blue-soft);color:var(--medistra-blue-dark)}
-.account-options{border-color:var(--line);box-shadow:0 8px 28px #11182718}
-.account-options button:hover,.record-row:hover,.register-menu-options button:hover{background:var(--medistra-blue-soft)}
-.overview-lead{background:linear-gradient(135deg,#EDF5FF,#EAF7EF);color:var(--ink);border-color:#D6E6F8}
-.lead-copy p{color:#4B5563}
-.lead-actions .primary{background:var(--medistra-blue);color:#fff}.lead-actions .primary:hover{background:var(--medistra-blue-dark)}
-.lead-actions .secondary{color:var(--medistra-blue-dark);border-color:#9EC5F8}.lead-actions .secondary:hover{background:#fff}
-.metric-sales{background:var(--medistra-blue-soft);color:#16457E}
-.metric-stock{background:var(--medistra-green-soft);color:var(--medistra-green-dark)}
-.metric-quote{background:#F3F6FA;color:#475569}
-.metric-invoice{background:var(--medistra-red-soft);color:#991B1B}
-.metric-spark{color:var(--medistra-green)}
-.chart-panel .bar,.chart-panel .bar.newest{background:var(--medistra-blue)}
-.health-panel .gauge::before{background:conic-gradient(var(--medistra-green) var(--gauge),#E5E7EB 0)}
-.pill{background:#EEF2F7;color:#475569}.pill.warn{background:var(--medistra-amber-soft);color:#92400E}
-.status-positive,.register-numbers .stock-healthy{background:var(--medistra-green-soft);color:var(--medistra-green-dark)}
-.status-partial,.register-numbers .stock-low{background:var(--medistra-amber-soft);color:#92400E}
-.status-unpaid,.register-numbers .stock-out,#error{background:var(--medistra-red-soft);color:#B91C1C}
-.status-neutral{background:#EEF2F7;color:#475569}
-.record-empty svg{color:var(--medistra-blue)}
-.invoice-number{color:var(--medistra-blue-dark);background:var(--medistra-blue-soft)}
-.invoice-verification{background:var(--medistra-blue-soft);border-color:#C9DDF8}.invoice-verification a{color:var(--medistra-blue-dark)}
-.google-login:hover{background:var(--medistra-blue-soft)}
-.company-document-logo{filter:drop-shadow(0 1px 1px #0056d21a)}
-select{background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%230056D2' stroke-width='2'/%3E%3C/svg%3E")}
-@media screen and (max-width:860px){.appbar nav.workspace-nav button[aria-current=page]{background:var(--medistra-blue-soft);color:var(--medistra-blue-dark)}.workspace-nav{border-top-color:var(--line)}}
 .record-list-compact{margin-top:10px;border:0;border-radius:0;background:transparent}
 .record-list-compact .record-row{min-height:52px;padding:7px 4px;border-radius:7px}
 .record-list-compact .record-primary strong,.record-list-compact .record-value strong{font-size:.92rem}
@@ -560,3 +499,22 @@ select{background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xml
 
 #editor textarea{width:100%;min-height:88px;resize:vertical;border:1px solid #c9bfb4;border-radius:7px;padding:9px;background:#fff;color:inherit;font:inherit}
 #editor textarea:focus-visible{outline:2px solid #b44234;outline-offset:2px}
+
+/* Medistra Therapeutics design system — kept last so no legacy palette can override it. */
+:root{--medistra-blue:#0056D2;--medistra-blue-dark:#0047AC;--medistra-blue-soft:#EAF2FF;--medistra-green:#2E9B57;--medistra-green-dark:#18733A;--medistra-green-soft:#EAF7EF;--medistra-amber:#F59E0B;--medistra-amber-soft:#FFF7E6;--medistra-red:#DC2626;--medistra-red-soft:#FEECEC;--ink:#111827;--muted:#6B7280;--line:#E5E7EB;--surface:#FFFFFF;--app-bg:#F9FAFB;--teal:var(--medistra-blue);--folio-brick:var(--medistra-blue);background:var(--app-bg);color:var(--ink)}
+body{background:var(--app-bg);color:var(--ink)}
+.shell,.login,.login-form,.panel,.card,dialog,.account-options,.register-list,.record-list,.register-menu-options{background:var(--surface)}
+.primary,.login-form button.primary{background:var(--medistra-blue);color:#fff}.primary:hover,.login-form button.primary:hover{background:var(--medistra-blue-dark);box-shadow:0 4px 12px #0056d233}.primary:active,.login-form button.primary:active{background:#003C91}
+button:focus-visible,input:focus-visible,select:focus-visible,.account-menu summary:focus-visible,.register-menu summary:focus-visible,#editor textarea:focus-visible{outline-color:var(--medistra-blue)}
+.login-form .login-input input:focus{border-color:var(--medistra-blue);box-shadow:0 0 0 3px #0056d21f}.login-input:focus-within svg{color:var(--medistra-blue)}.password-help summary{color:var(--medistra-blue)}
+.appbar{background:var(--surface);border-color:var(--line)}.appbar .brand,.login-form-brand .brand{color:#003F9A}.brand-logo{filter:drop-shadow(0 1px 1px #003f9a20)}
+.appbar nav button[aria-current=page],.record-filters button[aria-pressed=true]{background:var(--medistra-blue-soft);color:var(--medistra-blue-dark)}
+.account-menu summary{background:var(--medistra-blue-soft);color:var(--medistra-blue-dark)}.account-options{border-color:var(--line);box-shadow:0 8px 28px #11182718}.account-options button:hover,.record-row:hover,.register-menu-options button:hover{background:var(--medistra-blue-soft)}
+.overview-lead{background:linear-gradient(135deg,#EDF5FF,#EAF7EF);color:var(--ink);border-color:#D6E6F8}.lead-copy p{color:#4B5563}.lead-actions .primary{background:var(--medistra-blue);color:#fff}.lead-actions .primary:hover{background:var(--medistra-blue-dark)}.lead-actions .secondary{color:var(--medistra-blue-dark);border-color:#9EC5F8}.lead-actions .secondary:hover{background:#fff}
+.metric-sales{background:var(--medistra-blue-soft);color:#16457E}.metric-stock{background:var(--medistra-green-soft);color:var(--medistra-green-dark)}.metric-quote{background:#F3F6FA;color:#475569}.metric-invoice{background:var(--medistra-red-soft);color:#991B1B}.metric-spark{color:var(--medistra-green)}
+.chart-panel .bar,.chart-panel .bar.newest{background:var(--medistra-blue)}.health-panel .gauge::before{background:conic-gradient(var(--medistra-green) var(--gauge),#E5E7EB 0)}
+.pill{background:#EEF2F7;color:#475569}.pill.warn{background:var(--medistra-amber-soft);color:#92400E}.status-positive,.register-numbers .stock-healthy{background:var(--medistra-green-soft);color:var(--medistra-green-dark)}.status-partial,.register-numbers .stock-low{background:var(--medistra-amber-soft);color:#92400E}.status-unpaid,.register-numbers .stock-out,#error{background:var(--medistra-red-soft);color:#B91C1C}.status-neutral{background:#EEF2F7;color:#475569}
+.register-menu summary{background:var(--medistra-blue-soft);color:var(--medistra-blue-dark)}.register-menu summary:hover,.register-menu[open] summary{background:#D7E8FF}.record-filters button{background:#EEF2F7;color:#475569}.record-empty svg{color:var(--medistra-blue)}
+.invoice-number{color:var(--medistra-blue-dark);background:var(--medistra-blue-soft)}.invoice-verification{background:var(--medistra-blue-soft);border-color:#C9DDF8}.invoice-verification a{color:var(--medistra-blue-dark)}.google-login:hover{background:var(--medistra-blue-soft)}.company-document-logo{filter:drop-shadow(0 1px 1px #0056d21a)}
+select{background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%230056D2' stroke-width='2'/%3E%3C/svg%3E")}
+@media screen and (max-width:860px){.appbar nav.workspace-nav button[aria-current=page]{background:var(--medistra-blue-soft);color:var(--medistra-blue-dark)}.workspace-nav{border-top-color:var(--line)}}
