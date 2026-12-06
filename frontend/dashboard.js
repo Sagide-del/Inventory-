@@ -31,13 +31,22 @@ function dashboard({products, sales, low, docsTable}) {
   const attention = products.filter(p => low.includes(p) || expiring.includes(p));
   const availability = products.length ? Math.round((products.length - attention.length) * 100 / products.length) : 0;
   const revenue = periodSales.reduce((sum,d) => sum + total(d),0);
+  const dailySales = new Map();
+  for (const sale of sales) dailySales.set(sale.date,(dailySales.get(sale.date) || 0) + total(sale));
+  const week = Array.from({length:7},(_,index)=>dailySales.get(offsetDay(date,index-6)) || 0);
+  const weekMax = Math.max(1,...week);
+  const points = week.map((value,index)=>`${2+index*12},${26-value/weekMax*22}`).join(' ');
+  const sparkline = `<svg class="metric-spark" viewBox="0 0 76 30" role="img" aria-label="${escape('Last seven days of sales: ' + week.map(value=>money(value)).join(', '))}"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const metrics = [
-    ['Sales in period', money(revenue), periodSales.length + ' confirmed sales'],
-    ['Stocked batches and items', products.length, low.length + ' at or below reorder level'],
-    ['Open quotations', openQuotes.length, 'Awaiting confirmation'],
-    ['Unpaid invoices', unpaid.length, money(unpaid.reduce((sum,d) => sum + balance(d),0)) + ' outstanding']
+    ['Sales in period', money(revenue), periodSales.length + ' confirmed sales', 'sales', 'Sales'],
+    ['Stocked items', products.length, low.length + ' at or below reorder level', 'stock', 'Inventory'],
+    ['Open quotations', openQuotes.length, 'Awaiting confirmation', 'quote', 'Quotations'],
+    ['Unpaid invoices', unpaid.length, money(unpaid.reduce((sum,d) => sum + balance(d),0)) + ' outstanding', 'invoice', 'Invoices']
   ];
-  const cards = metrics.map(([label,value,detail]) => `<article class="card"><div>${label}</div><strong>${value}</strong><small>${detail}</small></article>`).join('');
+  const cards = metrics.map(([label,value,detail,tone,iconPage]) => {
+    const icon = document.querySelector(`.workspace-nav [data-page="${iconPage}"] svg`).outerHTML;
+    return `<article class="card metric-card metric-${tone}"><div class="metric-label">${label}<span class="metric-icon">${icon}</span></div><strong>${value}</strong><small>${detail}</small>${tone === 'sales' ? sparkline : ''}</article>`;
+  }).join('');
   const bars = intervals.map((bin,index) => {
     const label = displayDay(bin.start, step === 1 ? {weekday:'short'} : {day:'numeric',month:'short'});
     const description = displayDay(bin.start,{day:'numeric',month:'short'}) +
@@ -58,7 +67,7 @@ function dashboard({products, sales, low, docsTable}) {
     : products.length ? 'Your stock levels and expiry dates are in good shape.' : 'Add a product or import your stock list to get started.';
   const primary = products.length ? button('Record sale','sale','',true) : button('Add product','product','',true);
   const secondary = products.length ? button('New quotation','quote') : button('Import CSV','import');
-  const hero = `<section class="overview-lead"><div class="lead-copy"><h2>${escape(state.settings.business === 'Medstock' ? 'Stockfolio' : state.settings.business)}</h2><p>${attentionMessage}</p><div class="lead-actions">${primary}${secondary}</div></div>
-    <div class="lead-art" aria-hidden="true"><span></span><span></span><span></span></div></section>`;
+  const hero = `<section class="overview-lead"><div class="lead-copy"><h2>Today’s operations</h2><p>${attentionMessage}</p><div class="lead-actions">${primary}${secondary}</div></div>
+    </section>`;
   return `${hero}<div class="metrics">${cards}</div><div class="dashboard-grid">${trend}${health}</div><div class="dashboard-bottom">${panel('Inventory worklist', table(['Product','On hand','Priority',''],workRows,'No low-stock or expiring items to review.'))}${panel('Recent invoices',docsTable(sales.slice(0,4),'New invoices appear here when a sale is confirmed.'))}</div>`;
 }

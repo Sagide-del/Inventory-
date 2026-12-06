@@ -399,9 +399,11 @@ document.addEventListener('click', event => {
   if (!target || !state) return;
   const {page: selected, action, id} = target.dataset;
   if (selected) {
+    $('.account-menu').open = false;
     if (page === selected) return;
     page = selected;
     render('page');
+    if (target.closest('.account-menu')) $('#title').focus();
     if (page === 'Files') api('/api/files').then(result=>{files=result;if(page==='Files') render();}).catch(error=>{$('#content').textContent=error.message;});
     return;
   }
@@ -479,6 +481,16 @@ $('#login-form').addEventListener('submit',async event=>{
   } finally {
     submit.disabled = false;
     submit.textContent = 'Sign in';
+  }
+});
+const accountMenu = $('.account-menu');
+document.addEventListener('click',event=>{
+  if (!accountMenu.contains(event.target)) accountMenu.open = false;
+});
+document.addEventListener('keydown',event=>{
+  if (event.key === 'Escape' && accountMenu.open) {
+    accountMenu.open = false;
+    accountMenu.querySelector('summary').focus();
   }
 });
 $('#logout').addEventListener('click',async()=>{

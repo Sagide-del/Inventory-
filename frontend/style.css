@@ -332,3 +332,57 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
   .appbar nav{grid-template-columns:repeat(3,minmax(0,1fr))}
   .card,.panel{padding:10px}
 }
+
+/* Workspace navigation and dashboard hierarchy. */
+:root{--muted:#534d45}
+.appbar{position:sticky;top:0;z-index:5}
+.workspace-nav{scrollbar-width:thin}
+.workspace-nav button{display:flex;align-items:center;justify-content:center;gap:6px}
+.workspace-nav svg,.account-menu svg,.metric-icon svg{width:17px;height:17px;flex:none}
+.account-menu{position:relative}
+.account-menu summary{display:grid;place-items:center;cursor:pointer;list-style:none;width:44px;height:44px;border-radius:50%;background:#f1e9e2;color:#663a2c}
+.account-menu summary::-webkit-details-marker{display:none}
+.account-menu summary:focus-visible{outline:2px solid #a84436;outline-offset:2px}
+.account-options{position:absolute;top:calc(100% + 8px);right:0;z-index:8;min-width:145px;display:grid;padding:5px;background:#fffefa;border:1px solid #e4dcd2;border-radius:12px;box-shadow:0 8px 28px #25232124}
+.account-options button{background:transparent;text-align:left;min-height:42px;color:#302a25;white-space:nowrap}
+.account-options button:hover{background:#f4eee8}
+.workspace-heading{padding-top:4px}
+.overview-lead{min-height:0;padding:16px 20px;background:#f2ebe3;color:#2b2521;border:1px solid #e6d9cc;border-radius:15px}
+.lead-copy{max-width:none;width:100%;display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 18px}
+.lead-copy h2{font-size:clamp(1.2rem,3vw,1.6rem);grid-column:1}
+.lead-copy p{grid-column:1;color:#574b41;margin:0;font-size:.92rem}
+.lead-actions{grid-column:2;grid-row:1/span 2}
+.lead-actions .primary{background:#a84436;color:white}
+.lead-actions .primary:hover{background:#8c382e}
+.lead-actions .secondary{color:#553328;border-color:#bda397}
+.lead-actions .secondary:hover{background:#eaded3}
+.metric-card{position:relative;min-height:112px;display:flex;align-items:flex-start;flex-direction:column;gap:5px;border-top:1px solid var(--line)}
+.metric-sales{background:#edf5ef;color:#31553d}
+.metric-stock{background:#edf2f7;color:#284e6b}
+.metric-quote{background:#f6f0e5;color:#624c25}
+.metric-invoice{background:#f7edeb;color:#793e35}
+.metric-label{display:flex;justify-content:space-between;align-items:center;gap:5px;width:100%;font-size:.79rem;font-weight:700}
+.metric-icon{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:#ffffffa6;flex:none}
+.metric-card strong{margin:0;font-size:clamp(1.16rem,3.2vw,1.85rem);font-weight:800}
+.metric-card small{color:#4e4b45;line-height:1.35}
+.metric-spark{display:block;width:64px;height:24px;margin-top:auto;color:#3c7050}
+@media screen and (max-width:860px){
+  .workspace-heading{padding:15px 0}
+  .appbar{grid-template-columns:minmax(0,1fr) auto;padding:8px 16px;border-bottom:1px solid #e8e3dc}
+  .appbar nav.workspace-nav{position:fixed;z-index:7;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;width:100%;padding:5px 5px calc(5px + env(safe-area-inset-bottom));border:0;border-top:1px solid #e6ddd1;border-radius:0;background:#fffefa;box-shadow:0 -8px 24px #30201812}
+  .workspace-nav .desktop-nav-item{display:none}
+  .appbar nav.workspace-nav button{min-width:0;min-height:50px;flex-direction:column;gap:3px;padding:3px 1px;border-radius:9px;line-height:1.12;font-size:clamp(.63rem,2.45vw,.8rem)}
+  .appbar nav.workspace-nav button[aria-current=page]{background:#f4e2d8;color:#772e23}
+  .workspace-nav svg{width:18px;height:18px}
+  .shell main{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .lead-copy{display:block}
+  .lead-copy p{margin:5px 0 12px}
+  .lead-actions{gap:7px}
+  .lead-actions button{min-height:44px;padding:7px 11px}
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (max-width:360px){
+  .overview-lead{padding:13px}
+  .metric-icon{width:24px;height:24px}
+  .metric-icon svg{width:15px;height:15px}
+}
