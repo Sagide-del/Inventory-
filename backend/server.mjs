@@ -5,6 +5,7 @@ import {mkdirSync, readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {mutate, initialState, today, businessName} from './inventory.mjs';
+import {resetTestRecords} from './reset-test-records.mjs';
 import {googleAuth} from './google-auth.mjs';
 
 const filename = process.env.MEDSTOCK_DB || './data/medstock.sqlite';
@@ -250,7 +251,7 @@ function createCareVisit(input) {
   if (serviceTotal) lines.unshift({product:'',name:care.service,sku:'CARE',unit:'Visit',batch:'',qty:1,price:serviceTotal});
   if (!lines.length) throw Error('Enter a service charge, additional charge, or product used.');
   const id = randomUUID();
-  const invoice = {id:'INV-' + String(current.sales.length + 1).padStart(4,'0'),date:today(),customer:care.patient,address:'',lines,
+  const invoice = {id:'INV-' + String((current.numberOffsets?.sales || 0) + current.sales.length + 1).padStart(4,'0'),date:today(),customer:care.patient,address:'',lines,
     currency:current.settings.currency,business:current.settings.business,businessAddress:current.settings.businessAddress || '',
     businessEmail:current.settings.businessEmail || '',businessPhone:current.settings.businessPhone || '',
     businessLogoId:current.settings.businessLogoId || '',billing:current.settings.billing || {},paymentInstructions:current.settings.paymentInstructions || '',
@@ -298,6 +299,10 @@ async function body(request, limit = 512000) {
   return JSON.parse(Buffer.concat(chunks).toString());
 }
 
+const isResetDeployment = process.env.RAILWAY_PUBLIC_DOMAIN === 'inventory-production-28cd4fb4.up.railway.app' &&
+  process.env.RAILWAY_ENVIRONMENT_NAME === 'production' && filename === '/app/data/medstock.sqlite';
+const testResetComplete = isResetDeployment && await resetTestRecords(db,filename);
+
 const server = createServer(async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cache-Control','no-store');
@@ -314,7 +319,7 @@ const server = createServer(async (req,res) => {
   const headerToken = req.headers['x-stockfolio-session'];
   const token = tabSessions && typeof headerToken === 'string' && /^[a-f0-9]{64}$/.test(headerToken) ? headerToken : sessionKey(req);
   const signedIn = local || (sessions.get(token) || 0) > Date.now();
-  if (req.method === 'GET' && path === '/api/session') return json(200,{signedIn,local,googleEnabled:Boolean(google)});
+  if (req.method === 'GET' && path === '/api/session') return json(200,{signedIn,local,googleEnabled:Boolean(google),...(testResetComplete ? {testResetComplete:true} : {})});
   if (req.method === 'GET' && google && path === '/api/auth/google') {
     const {location,cookie} = google.start();
     if (cookie) res.setHeader('Set-Cookie',cookie);

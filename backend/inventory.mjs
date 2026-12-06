@@ -87,7 +87,7 @@ function recordSale(state, document, date, quoteId) {
     }
     if (remaining) fail('Insufficient sellable stock for ' + line.name + '.');
   }
-  const invoice = {...document,lines,id:number('INV',state.sales.length),date,quote:quoteId || '',paid:false,payments:[]};
+  const invoice = {...document,lines,id:number('INV',(state.numberOffsets?.sales || 0) + state.sales.length),date,quote:quoteId || '',paid:false,payments:[]};
   return {...state,products,sales:[...state.sales,invoice],
     quotes:state.quotes.map(quote => quote.id === quoteId ? {...quote,invoice:invoice.id} : quote)};
 }
@@ -138,7 +138,7 @@ export function mutate(state,action,date,idFactory) {
       if (!Number.isSafeInteger(lines.reduce((sum,line) => sum + line.qty * line.price,0))) fail('Document total is too high.');
       const doc = {...state.settings,customer:text(action.customer,'customer'),address:text(action.address,'address',true),lines};
       if (action.type === 'sale') return recordSale(state,doc,date);
-      return {...state,quotes:[...state.quotes,{...doc,id:number('Q',state.quotes.length),date,invoice:''}]};
+      return {...state,quotes:[...state.quotes,{...doc,id:number('Q',(state.numberOffsets?.quotes || 0) + state.quotes.length),date,invoice:''}]};
     }
     case 'convert': {
       const quote = state.quotes.find(quote => quote.id === action.id);
