@@ -160,6 +160,28 @@ const server = createServer(async (req,res) => {
     if (!file) return json(404,{error:'File not found.'});
     return res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename*=UTF-8''" + encodeURIComponent(file.name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16))}).end(file.data);
   }
+  if (req.method === 'POST' && path === '/api/business-logo') {
+    try {
+      const item = await body(req,750000);
+      const data = Buffer.from(String(item.data || ''),'base64');
+      const png = data.subarray(0,8).toString('hex') === '89504e470d0a1a0a';
+      const jpeg = data.subarray(0,3).toString('hex') === 'ffd8ff';
+      if (data.length > 512 * 1024 || (!png && !jpeg)) throw Error('Choose a PNG or JPEG logo up to 512 KB.');
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        if (fileBytes.get().size + data.length > 100 * 1024 * 1024) throw Error('Workspace file storage is full.');
+        const state = JSON.parse(get.get().state);
+        const id = randomUUID();
+        insertFile.run(id,png ? 'Company logo.png' : 'Company logo.jpg',data.length,today(),data);
+        state.settings.businessLogoId = id;
+        save.run(JSON.stringify(state));
+        db.exec('COMMIT');
+        return json(200,state);
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
+    } catch (error) {
+      return json(400,{error:error.message});
+    }
+  }
   if (req.method === 'POST' && path === '/api/files') {
     try {
       const item = await body(req,7200000);

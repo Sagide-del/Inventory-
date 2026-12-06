@@ -125,7 +125,7 @@ function render(motion) {
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
       button('Download','download-file',file.id)
     ]),'Upload supplier documents, receipts, or stock spreadsheets.')),
-    Settings: panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Stockfolio</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Edit business details','settings')) +
+    Settings: panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Stockfolio</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Edit business details','settings') + ' ' + button(state.settings.businessLogoId ? 'Replace company logo' : 'Upload company logo','business-logo')) +
       panel('Payments & tax', `<dl class="setting-status"><dt>M-Pesa</dt><dd>${state.settings.billing?.mpesaType ? escape(state.settings.billing.mpesaType) : 'Not configured'}</dd>
       <dt>Bank transfer</dt><dd>${state.settings.billing?.bankName ? escape(state.settings.billing.bankName) : 'Not configured'}</dd>
       <dt>KRA PIN</dt><dd>${state.settings.billing?.kraPin ? 'Configured' : 'Not configured'}</dd></dl>` +
@@ -397,8 +397,9 @@ async function printDocument(id) {
   const contact = [d.businessAddress,d.businessEmail].filter(Boolean).map(escape).join('<br>');
   const payments = d.payments || [];
   const printButton = $('#preview-print');
-  printButton.disabled = !isQuote;
-  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="brand invoice-brand">${stockfolioMark} Stockfolio</div><small class="invoice-identity-label">Issued by</small><strong class="invoice-issuer">${escape(d.business === 'Medstock' ? 'Stockfolio' : d.business)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
+  const logoId = d.businessLogoId || (d.business === state.settings.business ? state.settings.businessLogoId : '');
+  printButton.disabled = !isQuote || Boolean(logoId);
+  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="company-logo-slot"></div><div class="brand invoice-brand">${stockfolioMark} Stockfolio</div><small class="invoice-identity-label">Issued by</small><strong class="invoice-issuer">${escape(d.business === 'Medstock' ? 'Stockfolio' : d.business)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
     <div><h1>${title}</h1><strong class="invoice-number">${escape(id)}</strong></div></div>
     <div class="invoice-meta"><div><small>Bill to</small><strong>${escape(d.customer)}</strong><div>${escape(d.address)}</div></div>
     <div><small>Issued</small><strong>${shortDate(d.date)}</strong>${d.quote ? '<div>Quote ' + escape(d.quote) + '</div>' : ''}${d.etimsReference ? '<div>eTIMS reference ' + escape(d.etimsReference) + '</div>' : ''}</div>
@@ -415,9 +416,15 @@ async function printDocument(id) {
   const preview = $('#document-preview');
   if (!isQuote) $('#paper').insertAdjacentHTML('beforeend','<section class="invoice-verification" aria-live="polite"><strong>Verify this invoice</strong><p>Preparing your verification QR code…</p></section>');
   const verificationBlock = $('#paper .invoice-verification');
+  const logoSlot = $('#paper .company-logo-slot');
   preview.showModal();
-  if (isQuote) return;
   try {
+    if (logoId) await loadCompanyLogo(logoSlot,logoId,d.business);
+    if (!logoSlot.isConnected) return;
+    if (isQuote) {
+      printButton.disabled = false;
+      return;
+    }
     const result = await api('/api/invoices/' + encodeURIComponent(id) + '/verification');
     if (!verificationBlock.isConnected) return;
     const url = new URL(result.path,window.location.origin);
@@ -432,8 +439,67 @@ async function printDocument(id) {
     if (!verificationBlock.isConnected) return;
     printButton.disabled = false;
   } catch {
-    if (verificationBlock.isConnected) verificationBlock.querySelector('p').textContent = 'Could not load verification. Close this preview and try again.';
+    if (!logoSlot.isConnected) return;
+    if (logoId && !logoSlot.querySelector('img')) logoSlot.textContent = 'Could not load the company logo. Close this preview and try again.';
+    if (verificationBlock) verificationBlock.querySelector('p').textContent = 'Could not prepare this invoice. Close this preview and try again.';
   }
+}
+
+async function loadCompanyLogo(slot,id,business) {
+  const response = await fetch('/api/files/' + encodeURIComponent(id),{headers:sessionHeaders()});
+  if (!response.ok) throw Error('Could not load the company logo.');
+  const file = await response.blob();
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.className = 'company-document-logo';
+    image.alt = business + ' logo';
+    image.src = url;
+    await image.decode();
+    if (slot.isConnected) {
+      // Retain a decoded copy in the document so browser printing needs no further request.
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1,600 / Math.max(image.naturalWidth,image.naturalHeight));
+      canvas.width = Math.max(1,Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1,Math.round(image.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+      image.src = canvas.toDataURL('image/png');
+      await image.decode();
+      if (slot.isConnected) slot.append(image);
+    }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function readFileBase64(file) {
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+    reader.onerror = () => reject(Error('Could not read the file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function businessLogoEditor() {
+  openEditor('Company logo','<p>Choose a PNG or JPEG up to 512 KB. The logo appears on invoices and quotations.</p>' +
+    '<label>Company logo<input name="logo" type="file" accept="image/png,image/jpeg" required></label>','Save logo',async data=>{
+    const file = data.get('logo');
+    if (!file.size || file.size > 512 * 1024) throw Error('Choose a PNG or JPEG logo up to 512 KB.');
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      image.src = objectUrl;
+      await image.decode();
+    } catch {
+      throw Error('Could not open the logo. Choose a PNG or JPEG file.');
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+    state = await api('/api/business-logo',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({data:await readFileBase64(file)})});
+    render();
+  });
 }
 
 function settingsEditor() {
@@ -490,12 +556,7 @@ function fileEditor() {
     '<label>File<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx" required></label>','Upload file',async data => {
     const file = data.get('file');
     if (!file.size || file.size > 5 * 1024 * 1024) throw Error('Choose a file up to 5 MB.');
-    const encoded = await new Promise((resolve,reject)=>{
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1]);
-      reader.onerror = () => reject(Error('Could not read the file.'));
-      reader.readAsDataURL(file);
-    });
+    const encoded = await readFileBase64(file);
     files = await api('/api/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,data:encoded})});
     render();
   });
@@ -572,6 +633,7 @@ document.addEventListener('click', event => {
       }
     },
     settings: settingsEditor,
+    'business-logo': businessLogoEditor,
     billing: billingEditor,
     etims: () => etimsEditor(id),
     range: () => {

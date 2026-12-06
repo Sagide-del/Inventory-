@@ -141,7 +141,7 @@ export function mutate(state,action,date,idFactory) {
       if (billing.kraPin && !/^[A-Z]\d{9}[A-Z]$/.test(billing.kraPin)) fail('Enter a valid KRA PIN format or leave it blank.');
       return {...state,settings:{
         currency,business:text(action.business,'business name'),businessEmail:text(action.businessEmail,'business email',true),
-        businessAddress:text(action.businessAddress,'business address',true),paymentInstructions:text(action.paymentInstructions,'payment instructions',true),billing
+        businessLogoId:state.settings.businessLogoId,businessAddress:text(action.businessAddress,'business address',true),paymentInstructions:text(action.paymentInstructions,'payment instructions',true),billing
       }};
     }
     default: return fail('Unknown inventory action.');

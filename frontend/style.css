@@ -490,3 +490,7 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
 .google-login{display:grid;place-items:center;min-height:44px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#282421;text-decoration:none;font-weight:700}
 .google-login:hover{background:#f4eee8}
 .google-login:focus-visible{outline:2px solid #a84436;outline-offset:2px}
+
+.company-document-logo{display:block;max-width:100%;width:auto;height:auto;max-height:62px;margin-bottom:12px;object-fit:contain;object-position:left center}
+.company-logo-slot:has(.company-document-logo)+.invoice-brand{font-size:1rem;margin-bottom:8px}
+.company-logo-slot:has(.company-document-logo)+.invoice-brand .invoice-logo-mark{width:21px;height:20px}
