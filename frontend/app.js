@@ -12,6 +12,9 @@ let calendarSearch = '';
 let missedCare = 0;
 let selectedPatientId = '';
 let careSearch = '';
+let patientPage = 0;
+let patientMonth = '';
+const patientsPerPage = 25;
 const sessionStore = 'stockfolio-preview-session';
 let tabToken = '';
 try { tabToken = sessionStorage.getItem(sessionStore) || ''; } catch { /* In-memory session remains available. */ }
@@ -129,8 +132,8 @@ function render(motion) {
   const expiryAlerts = products.filter(p=>p.qty > 0 && p.expiry && p.expiry <= offsetDay(today(),30)).length;
   document.querySelector('[data-page="Inventory"]')?.classList.toggle('stock-alert',expiryAlerts > 0);
   const views = {
-    Overview: dashboard({products, sales, low, missedCare, recentInvoices:(docs,empty)=>recordRows('Invoices',docs,empty,true)}),
-    Inventory: `<section class="register" aria-label="Product register">
+    Overview: () => dashboard({products, sales, low, missedCare, recentInvoices:(docs,empty)=>recordRows('Invoices',docs,empty,true)}),
+    Inventory: () => `<section class="register" aria-label="Product register">
       <div class="register-tools">
         <label class="register-search"><span class="visually-hidden">Search inventory</span><input id="inventory-search" type="search" placeholder="Search name, SKU, barcode or batch" value="${escape(inventoryFilter)}"></label>
         ${button('Scan','scan-stock')}
@@ -139,16 +142,16 @@ function render(motion) {
       </div>
       <div id="inventory-results" aria-live="polite">${inventoryResults()}</div>
     </section>`,
-    Quotations: recordRegister('Quotations'),
-    Sales: recordRegister('Sales'),
-    Invoices: recordRegister('Invoices'),
-    Receipts: receiptsRegister(),
-    'Home Care': homeCareView(),
-    Files: panel('Business files', table(['File','Size','Added',''],files.map(file => [
+    Quotations: () => recordRegister('Quotations'),
+    Sales: () => recordRegister('Sales'),
+    Invoices: () => recordRegister('Invoices'),
+    Receipts: () => receiptsRegister(),
+    'Home Care': () => homeCareView(),
+    Files: () => panel('Business files', table(['File','Size','Added',''],files.map(file => [
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
       button('Download','download-file',file.id)
     ]),'Upload supplier documents, receipts, or stock spreadsheets.')),
-    Settings: panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Medistra Therapeutics</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Billing address</dt><dd>${escape(state.settings.businessAddress || 'Awaiting official address')}</dd><dt>Business email</dt><dd>${escape(state.settings.businessEmail || '—')}</dd><dt>Business phone</dt><dd>${escape(state.settings.businessPhone || '—')}</dd><dt>Company logo</dt><dd>${state.settings.businessLogoId ? 'Configured' : 'Awaiting official logo'}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Invoice preferences','settings')) +
+    Settings: () => panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Medistra Therapeutics</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Billing address</dt><dd>${escape(state.settings.businessAddress || 'Awaiting official address')}</dd><dt>Business email</dt><dd>${escape(state.settings.businessEmail || '—')}</dd><dt>Business phone</dt><dd>${escape(state.settings.businessPhone || '—')}</dd><dt>Company logo</dt><dd>${state.settings.businessLogoId ? 'Configured' : 'Awaiting official logo'}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Invoice preferences','settings')) +
       panel('Payments & tax', `<dl class="setting-status"><dt>M-Pesa</dt><dd>${state.settings.billing?.mpesaType ? escape(state.settings.billing.mpesaType) : 'Not configured'}</dd>
       <dt>Bank transfer</dt><dd>${state.settings.billing?.bankName ? escape(state.settings.billing.bankName) : 'Not configured'}</dd>
       <dt>KRA PIN</dt><dd>${state.settings.billing?.kraPin ? 'Configured' : 'Not configured'}</dd></dl>` +
@@ -159,7 +162,7 @@ function render(motion) {
   const toggle = tabs ? `<div class="section-tabs" role="group" aria-label="${section} views">${tabs.map(tab=>
     `<button type="button" data-view="${tab}" aria-pressed="${tab === page}">${tab}</button>`
   ).join('')}</div>` : '';
-  $('#content').innerHTML = toggle + views[page];
+  $('#content').innerHTML = toggle + views[page]();
   if (motion === 'page') animateChange($('#content'), [
     {opacity:.68, transform:'translateY(5px)'}, {opacity:1, transform:'translateY(0)'}
   ], 190);
@@ -176,6 +179,7 @@ function render(motion) {
   });
   $('#care-search')?.addEventListener('input',event=>{
     careSearch = event.target.value;
+    patientPage = 0;
     $('#care-results').innerHTML = careRows();
   });
   $('#record-search')?.addEventListener('input',event=>{
@@ -223,13 +227,17 @@ function recordRegister(kind) {
 }
 
 function receiptsRegister() {
+  const receiptDate = payment => {
+    const date = String(payment.date || '').slice(0,10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) ? date : '';
+  };
   const receipts = [...state.sales].reverse().flatMap(doc =>
-    [...(doc.payments || [])].reverse().map(payment=>({doc,payment}))
-  ).sort((a,b)=>b.payment.date.localeCompare(a.payment.date));
+    [...(doc.payments || [])].reverse().filter(Boolean).map(payment=>({doc,payment,date:receiptDate(payment)}))
+  ).sort((a,b)=>b.date.localeCompare(a.date));
   if (!receipts.length) return '<div class="record-empty"><p>No receipts yet. Recorded invoice payments will appear here.</p></div>';
-  return `<ul class="record-list" aria-label="Recorded payments">${receipts.map(({doc,payment})=>`
+  return `<ul class="record-list" aria-label="Recorded payments">${receipts.map(({doc,payment,date})=>`
     <li><button type="button" class="record-row" data-action="record-detail" data-id="${escape(doc.id)}" data-kind="Invoices">
-      <span class="record-primary"><strong>${escape(doc.customer)}</strong><small>${escape(doc.id)} · ${shortDate(payment.date)}</small></span>
+      <span class="record-primary"><strong>${escape(doc.customer)}</strong><small>${escape(doc.id)} · ${date ? shortDate(date) : 'Date unavailable'}</small></span>
       <span class="record-value"><strong>${money(payment.amount,doc.currency)}</strong><small>${escape(payment.mode)}${payment.reference ? ' · ' + escape(payment.reference) : ''}</small></span>
       <span class="record-chevron" aria-hidden="true">›</span>
     </button></li>`).join('')}</ul>`;
@@ -309,7 +317,7 @@ function calendarGrid(date,appointments,mini = false) {
   return `<div class="care-grid${mini ? ' care-mini' : ''}">${weekdays.map(day=>'<small>'+day+'</small>').join('')}${'<span aria-hidden="true"></span>'.repeat(offset)}${dates}</div>`;
 }
 
-const careTime = time => new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'}).format(new Date('2000-01-01T'+time+':00Z'));
+const careTime = time => String(time || '').match(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/)?.[0].slice(0,5) || '';
 const careLegend = '<div class="care-legend">' + Object.entries(careStatus).map(([status,label])=>'<span><i class="care-dot dot-' + status + '"></i>' + label + '</span>').join('') + '</div>';
 
 function careCalendar() {
@@ -368,26 +376,34 @@ function careRows() {
   const query = careSearch.trim().toLowerCase();
   const matches = patients.filter(patient=>[patient.name,patient.phone,patient.primary_condition].some(value=>String(value || '').toLowerCase().includes(query)));
   if (!matches.length) return `<div class="record-empty"><p>${query ? 'No patients match this search.' : 'No patients recorded yet.'}</p>${query ? '' : button('Add your first patient','patient-new','',true)}</div>`;
-  return `<ul class="record-list patient-list" aria-label="Patients">${matches.map(patient=>{const visit=patient.visits[0]; const initials = patient.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase(); return `<li><button type="button" class="record-row patient-row" data-action="patient-profile" data-id="${escape(patient.id)}">
+  const lastPage = Math.ceil(matches.length / patientsPerPage) - 1;
+  patientPage = Math.min(patientPage,lastPage);
+  const start = patientPage * patientsPerPage;
+  const pagination = lastPage ? `<div class="patient-pagination" aria-label="Patient pages">
+    <button type="button" class="secondary" data-action="patient-page" data-id="-1" ${patientPage === 0 ? 'disabled' : ''}>Previous</button>
+    <span>${start + 1}–${Math.min(start + patientsPerPage,matches.length)} of ${matches.length}</span>
+    <button type="button" class="secondary" data-action="patient-page" data-id="1" ${patientPage === lastPage ? 'disabled' : ''}>Next</button>
+  </div>` : '';
+  return `<ul class="record-list patient-list" aria-label="Patients">${matches.slice(start,start + patientsPerPage).map(patient=>{const visit=patient.visits[0]; const initials = patient.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase(); return `<li><button type="button" class="record-row patient-row" data-action="patient-profile" data-id="${escape(patient.id)}">
     <span class="patient-avatar" aria-hidden="true">${escape(initials || 'P')}</span><span class="record-primary"><strong>${escape(patient.name)}</strong><small>${patient.age} yrs · ${escape(patient.gender)}</small></span>
     <span class="record-value ${patient.unpaid ? 'has-balance' : ''}"><strong>${patient.unpaid ? money(patient.unpaid) : (visit ? shortDate(visit.date) : 'No visits')}</strong><small>${patient.unpaid ? 'Unpaid balance' : (visit ? 'Last visit' : 'Awaiting first visit')}</small></span><span class="record-chevron" aria-hidden="true">›</span>
-  </button></li>`;}).join('')}</ul>`;
+  </button></li>`;}).join('')}</ul>${pagination}`;
 }
 function patientProfile(id) {
   const patient = patients.find(item=>item.id === id);
   if (!patient) { selectedPatientId=''; return homeCareView(); }
   const appointments = careAppointments.filter(item=>item.patient_id === id);
   const next = appointments.find(item=>item.status === 'scheduled');
-  const month = today();
-  const patientCalendar = [-1,0,1].map(step=>{
-    const date = shiftedMonth(month,step);
-    const history = patient.visits.filter(visit=>!appointments.some(item=>item.visit_id === visit.id)).map(visit=>({
-      date:visit.date,status:state.sales.find(invoice=>invoice.id === visit.invoice_id)?.paid ? 'paid' : 'follow-up'
-    }));
-    return `<div><h4>${displayDay(date,{month:'short',year:'numeric'})}</h4>${calendarGrid(date,[...appointments,...history],true)}</div>`;
-  }).join('');
+  const month = patientMonth || today();
+  const history = patient.visits.filter(visit=>!appointments.some(item=>item.visit_id === visit.id)).map(visit=>({
+    date:visit.date,status:state.sales.find(invoice=>invoice.id === visit.invoice_id)?.paid ? 'paid' : 'follow-up'
+  }));
+  const patientCalendar = `<section class="panel care-calendar"><div class="heading">
+    <h4>${displayDay(month,{month:'long',year:'numeric'})}</h4><div class="care-month-controls">
+    ${button('Previous month','patient-month','-1')}${button('Next month','patient-month','1')}</div></div>
+    ${calendarGrid(month,[...appointments,...history],true)}${careLegend}</section>`;
   const timeline = patient.visits.map(visit=>`<article class="care-timeline-item"><div class="visit-date"><span class="visit-icon" aria-hidden="true">+</span><strong>${shortDate(visit.date)}</strong><span class="visit-state">Visit logged</span></div><div class="visit-service"><strong>${escape(visit.service)}</strong><button type="button" class="invoice-link" data-action="print" data-id="${escape(visit.invoice_id)}">${escape(visit.invoice_id)} ↗</button></div><p><span>Diagnosis</span>${escape(visit.diagnosis || 'Not recorded')}</p><p class="visit-charge"><span>Charges</span><strong>${money(visit.charges + visit.additional,visit.currency)}</strong></p></article>`).join('') || '<p class="empty">No visits yet.</p>';
-  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All patients</button><header><div><h2>${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + ' · ' + careTime(next.time) : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(patient.primary_condition || 'Not recorded')}</strong></p></div><div class="patient-actions">${button('Log new visit','patient-visit',patient.id,true)}${button('Schedule visit','care-schedule',patient.id)}${button('Edit patient','patient-edit',patient.id)}</div></header><h3>Visit calendar</h3><div class="patient-calendars">${patientCalendar}</div><h3>Visit timeline</h3><div class="care-timeline">${timeline}</div></section>`;
+  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All patients</button><header><div><h2 tabindex="-1">${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + (careTime(next.time) ? ' · ' + careTime(next.time) : '') : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(patient.primary_condition || 'Not recorded')}</strong></p></div><div class="patient-actions">${button('Log new visit','patient-visit',patient.id,true)}${button('Schedule visit','care-schedule',patient.id)}${button('Edit patient','patient-edit',patient.id)}</div></header><h3>Visit calendar</h3>${patientCalendar}<h3>Visit timeline</h3><div class="care-timeline">${timeline}</div></section>`;
 }
 function patientEditor(id) {
   const patient = patients.find(item=>item.id === id);
@@ -942,6 +958,7 @@ document.addEventListener('click', event => {
     if (sectionFor(page) === selected) return;
     page = selected === 'Payments' ? 'Invoices' : selected;
     render('page');
+    window.scrollTo(0,0);
     if (target.closest('.account-menu')) $('#title').focus();
     if (page === 'Home Care') loadCare();
     if (page === 'Overview') loadCareSummary();
@@ -962,7 +979,17 @@ document.addEventListener('click', event => {
       if (appointment) careEditor(appointment.patient_id,id);
     },
     'care-missed': () => { page = 'Home Care'; careView = 'calendar'; selectedPatientId = ''; render('page'); loadCare(true); },
-    'patient-profile': () => { selectedPatientId = id; render('page'); },
+    'patient-profile': () => { selectedPatientId = id; patientMonth = ''; render('page'); $('.patient-profile h2')?.focus(); },
+    'patient-month': () => {
+      patientMonth = shiftedMonth(patientMonth || today(),Number(id));
+      render();
+      $(`[data-action="patient-month"][data-id="${id}"]`).focus();
+    },
+    'patient-page': () => {
+      patientPage = Math.max(0,patientPage + Number(id));
+      $('#care-results').innerHTML = careRows();
+      $('#care-search').focus();
+    },
     'patient-visit': () => careEditor(id),
     'patient-back': () => { selectedPatientId = ''; render('page'); },
     'add-care-product': addCareProduct,

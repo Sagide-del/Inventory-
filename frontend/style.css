@@ -686,3 +686,36 @@ body{background:var(--app-bg)}
   .setting-status { grid-template-columns: minmax(0, 1fr); }
   .setting-status dd { min-width: 0; overflow-wrap: anywhere; }
 }
+
+.patient-pagination { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; }
+.patient-pagination button { min-height:44px; }
+.patient-profile > .care-calendar { margin-bottom:22px; }
+.patient-profile .care-calendar h4 { margin:0; }
+@media screen and (max-width: 860px) {
+  .shell > .appbar {
+    height:auto;
+    min-height:58px;
+    grid-template-columns:minmax(0,1fr);
+    align-content:center;
+    gap:0;
+    border-right:0;
+  }
+  .appbar nav.workspace-nav {
+    position:fixed;
+    z-index:5;
+    inset:auto 0 0;
+    width:auto;
+    margin:0;
+    padding:5px 6px calc(5px + env(safe-area-inset-bottom));
+    background:#fff;
+    border-top:1px solid var(--line);
+    box-shadow:0 -3px 14px #17203310;
+  }
+  .shell main { padding-bottom:calc(88px + env(safe-area-inset-bottom)); }
+  .section-tabs { width:100%; }
+  .section-tabs button { flex:1; min-height:44px; }
+  .record-row.patient-row { grid-template-columns:32px minmax(0,1fr) minmax(0,auto) 10px; gap:7px; }
+  .patient-row .patient-avatar { width:32px; height:32px; }
+  .patient-row .record-value { max-width:28vw; }
+  .care-calendar .heading { flex-wrap:wrap; }
+}
