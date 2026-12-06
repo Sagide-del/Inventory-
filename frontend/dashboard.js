@@ -10,7 +10,7 @@ function offsetDay(date, days) {
   return day.toISOString().slice(0,10);
 }
 
-function dashboard({products, sales, low, docsTable}) {
+function dashboard({products, sales, low, recentInvoices}) {
   const date = today();
   const expiryLimit = offsetDay(date,30);
   const expiring = products.filter(p => p.qty > 0 && p.expiry && p.expiry <= expiryLimit);
@@ -55,7 +55,11 @@ function dashboard({products, sales, low, docsTable}) {
   }).join('');
   const tabs = [7,30].map(days => `<button type="button" data-action="range" data-id="${days}" aria-pressed="${dashboardRange === days}">${days} days</button>`).join('');
   const trend = `<section class="panel chart-panel"><div class="panel-heading"><div><h2>Sales activity</h2><p>${displayDay(rangeStart,{day:'numeric',month:'short'})} – ${displayDay(date,{day:'numeric',month:'short'})}</p></div><div class="segments" aria-label="Sales period">${tabs}</div></div><div class="chart-value">${money(revenue)}</div><div class="chart" aria-label="Sales totals by period">${bars}</div></section>`;
-  const health = `<section class="panel health-panel"><div class="panel-heading"><div><h2>Stock health</h2><p>Batch availability and expiry</p></div></div><div class="gauge" style="--gauge:${availability}%"><div><strong>${products.length ? availability + '%' : '—'}</strong><span>Healthy stock</span></div></div><div class="health-legend"><span>Low stock <b>${low.length}</b></span><span>Expiry review <b>${expiring.length}</b></span></div></section>`;
+  const stockUnit = products.length && products.every(product=>product.batch) ? 'batch' : 'item';
+  const stockBasis = products.length
+    ? 'Based on ' + products.length + ' ' + (products.length === 1 ? stockUnit : stockUnit === 'batch' ? 'batches' : 'items')
+    : 'No stock recorded yet';
+  const health = `<section class="panel health-panel"><div class="panel-heading"><div><h2>Stock health</h2><p>Batch availability and expiry</p></div></div><div class="gauge" style="--gauge:${availability}%"><div><strong>${products.length ? availability + '%' : '—'}</strong><span>Healthy stock</span><small class="health-basis">${stockBasis}</small></div></div><div class="health-legend"><span>Low stock <b>${low.length}</b></span><span>Expiry review <b>${expiring.length}</b></span></div></section>`;
   const workRows = attention.sort((a,b) => (a.expiry || '9999').localeCompare(b.expiry || '9999')).map(p => [
     '<strong>' + escape(p.name) + '</strong><small class="row-note">' + escape(p.sku) + (p.batch ? ' · ' + escape(p.batch) : '') + '</small>',
     p.qty + ' ' + escape(p.unit),
@@ -69,5 +73,5 @@ function dashboard({products, sales, low, docsTable}) {
   const secondary = products.length ? button('New quotation','quote') : button('Import CSV','import');
   const hero = `<section class="overview-lead"><div class="lead-copy"><h2>Today’s operations</h2><p>${attentionMessage}</p><div class="lead-actions">${primary}${secondary}</div></div>
     </section>`;
-  return `${hero}<div class="metrics">${cards}</div><div class="dashboard-grid">${trend}${health}</div><div class="dashboard-bottom">${panel('Inventory worklist', table(['Product','On hand','Priority',''],workRows,'No low-stock or expiring items to review.'))}${panel('Recent invoices',docsTable(sales.slice(0,4),'<p class="empty">New invoices appear here when a sale is confirmed.</p>'))}</div>`;
+  return `${hero}<div class="metrics">${cards}</div><div class="dashboard-grid">${trend}${health}</div><div class="dashboard-bottom">${panel('Inventory worklist', table(['Product','On hand','Priority',''],workRows,'No low-stock or expiring items to review.'))}${panel('Recent invoices',recentInvoices(sales.slice(0,4),'<p class="empty">New invoices appear here when a sale is confirmed.</p>'))}</div>`;
 }

@@ -107,7 +107,7 @@ function render(motion) {
   const sales = [...state.sales].reverse();
   const low = products.filter(p => p.qty <= 5);
   const views = {
-    Overview: dashboard({products, sales, low, docsTable:(docs,empty)=>recordRows('Invoices',docs,empty)}),
+    Overview: dashboard({products, sales, low, recentInvoices:(docs,empty)=>recordRows('Invoices',docs,empty,true)}),
     Inventory: `<section class="register" aria-label="Product register">
       <div class="register-tools">
         <label class="register-search"><span class="visually-hidden">Search inventory</span><input id="inventory-search" type="search" placeholder="Search name, SKU or batch" value="${escape(inventoryFilter)}"></label>
@@ -156,13 +156,15 @@ const recordStatus = doc => doc.id.startsWith('Q-') ? (doc.invoice ? 'Converted'
 const recordTone = {'Paid':'positive','Converted':'positive','Part paid':'partial','Unpaid':'unpaid','Open':'neutral'};
 const statusPill = status => `<span class="record-status status-${recordTone[status]}">${status}</span>`;
 
-function recordRows(kind, docs, empty) {
+function recordRows(kind, docs, empty, compact = false) {
   if (!docs.length) return empty;
-  return `<ul class="record-list" aria-label="${kind}">${docs.map(doc => {
-    const title = kind === 'Invoices' ? doc.id : doc.customer;
-    const subtitle = kind === 'Invoices' ? doc.customer : doc.id;
+  return `<ul class="record-list${compact ? ' record-list-compact' : ''}" aria-label="${compact ? 'Recent invoices' : kind}">${docs.map(doc => {
+    const invoiceFirst = kind === 'Invoices' && !compact;
+    const title = invoiceFirst ? doc.id : doc.customer;
+    const subtitle = invoiceFirst ? doc.customer : doc.id;
+    const date = compact ? displayDay(doc.date,{day:'2-digit',month:'short'}) : shortDate(doc.date);
     return `<li><button type="button" class="record-row" data-action="record-detail" data-id="${escape(doc.id)}" data-kind="${kind}">
-      <span class="record-primary"><strong>${escape(title)}</strong><small>${escape(subtitle)} · ${shortDate(doc.date)}</small></span>
+      <span class="record-primary"><strong>${escape(title)}</strong><small>${escape(subtitle)} · ${date}</small></span>
       <span class="record-value"><strong>${money(total(doc),doc.currency)}</strong>${kind === 'Sales' ? '' : statusPill(recordStatus(doc))}</span>
       <span class="record-chevron" aria-hidden="true">›</span>
     </button></li>`;
