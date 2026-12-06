@@ -252,7 +252,7 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
 .appbar .brand,.login-form-brand .brand,.invoice-heading .invoice-brand{font-family:var(--folio-display);letter-spacing:-.065em}
 .login{max-width:1040px;width:calc(100% - 40px);margin:8vh auto 24px;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);background:#faf9f7}
 .login-form-brand{margin-bottom:8px}
-.login-form-brand .brand{font-size:1.68rem}
+.login-form-brand .brand{font-size:1.68rem;justify-content:center}
 .login-brand{position:relative;isolation:isolate;overflow:hidden;min-height:440px;justify-content:flex-start;padding:clamp(30px,4.8vw,58px);background:#202727}
 .login-brand::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 92% 100%,#bb75654d,transparent 62%),repeating-linear-gradient(120deg,transparent 0 24px,#f7e2cc0c 24px 25px)}
 .login-intro h1{font-family:var(--folio-display);font-weight:600;line-height:1.13;letter-spacing:-.045em;font-size:clamp(2rem,3.7vw,3.28rem);color:#fff9f0}
