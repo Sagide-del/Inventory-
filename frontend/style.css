@@ -1029,3 +1029,12 @@ body{background:var(--app-bg)}
   .overview-page .workspace-heading { align-items:flex-start; flex-direction:column; gap:10px; }
   .overview-page #actions button { min-height:44px; }
 }
+
+#paper .invoice-contact-line { display:flex; gap:7px; align-items:flex-start; margin-top:4px; overflow-wrap:anywhere; }
+#paper .invoice-contact-line svg { flex:0 0 15px; width:15px; height:15px; fill:none; stroke:#0056d2; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+@media print {
+  body:has(#document-preview[open]) > :not(#document-preview) { display:none!important; }
+  html,body { background:#fff!important; }
+  body:has(#document-preview[open]) { display:block; }
+  #document-preview[open] { inset:auto; }
+}

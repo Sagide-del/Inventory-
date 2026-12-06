@@ -142,8 +142,18 @@ const listCareForPatient = db.prepare('SELECT * FROM care_visits WHERE patient_i
 const addCare = db.prepare('INSERT INTO care_visits (id,patient,age,gender,service,charges,currency,notes,date,phone,diagnosis,additional,products,invoice_id,patient_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
 const listPatients = db.prepare('SELECT * FROM patients ORDER BY name COLLATE NOCASE');
 const findPatient = db.prepare('SELECT * FROM patients WHERE id=?');
-const addPatient = db.prepare('INSERT INTO patients VALUES (?,?,?,?,?,?,?)');
+if (!db.prepare('PRAGMA table_info(patients)').all().some(column=>column.name === 'email')) {
+  db.exec("ALTER TABLE patients ADD COLUMN email TEXT NOT NULL DEFAULT ''");
+}
+const addPatient = db.prepare('INSERT INTO patients (id,name,phone,age,gender,primary_condition,created,email) VALUES (?,?,?,?,?,?,?,?)');
+const savedVisitPhone = db.prepare('SELECT phone FROM care_visits WHERE id=?');
+function invoiceCustomer(invoice) {
+  if (!invoice.careVisit || invoice.customerPhone != null) return invoice;
+  return {...invoice,customerPhone:savedVisitPhone.get(invoice.careVisit)?.phone || ''};
+}
 const updateCarePatient = db.prepare('UPDATE care_visits SET patient_id=? WHERE id=?');
+
+const stateForClient = current => ({...current,sales:current.sales.map(invoiceCustomer)});
 
 function checkCare(input) {
   const clean = (key,max,required = true) => {
@@ -169,7 +179,7 @@ function checkPatient(input) {
   if (!Number.isInteger(age) || age < 0 || age > 130) throw Error('Enter age in whole years from 0 to 130.');
   const gender = clean('gender',32);
   if (!['Female','Male','Other','Not specified'].includes(gender)) throw Error('Select a valid gender option.');
-  return {name:clean('name',160),phone:clean('phone',48,false),age,gender,primaryCondition:clean('primaryCondition',2000,false)};
+  return {name:clean('name',160),phone:clean('phone',48,false),email:clean('email',240,false),age,gender,primaryCondition:clean('primaryCondition',2000,false)};
 }
 
 function migrateCarePatients() {
@@ -178,7 +188,7 @@ function migrateCarePatients() {
     if (visit.patient_id) continue;
     const key = (visit.patient + '\u0000' + (visit.phone || '')).toLowerCase();
     let patient = known.get(key);
-    if (!patient) { patient = {id:randomUUID(),name:visit.patient,phone:visit.phone || '',age:visit.age,gender:visit.gender,primaryCondition:'',created:visit.date}; addPatient.run(patient.id,patient.name,patient.phone,patient.age,patient.gender,patient.primaryCondition,patient.created); known.set(key,patient); }
+    if (!patient) { patient = {id:randomUUID(),name:visit.patient,phone:visit.phone || '',age:visit.age,gender:visit.gender,primaryCondition:'',created:visit.date}; addPatient.run(patient.id,patient.name,patient.phone,patient.age,patient.gender,patient.primaryCondition,patient.created,''); known.set(key,patient); }
     updateCarePatient.run(patient.id,visit.id);
   }
 }
@@ -275,7 +285,7 @@ function createCareVisit(input) {
     if (nextAppointment) addAppointment.run(randomUUID(),patient.id,...nextAppointment);
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
-  return {patients:patientProfiles(),state:current,schedule:careSchedule()};
+  return {patients:patientProfiles(),state:stateForClient(current),schedule:careSchedule()};
 }
 
 const markVisitBilled = db.prepare("UPDATE care_visits SET invoice_id=? WHERE id=? AND invoice_id=''");
@@ -302,13 +312,13 @@ function billCareVisits(input) {
     if (!Number.isSafeInteger(lines.reduce((sum,line)=>sum + line.qty * line.price,0))) throw Error('Invoice total is too high.');
     current = JSON.parse(get.get().state);
     invoice = {...current.settings,id:'INV-' + String((current.numberOffsets?.sales || 0) + current.sales.length + 1).padStart(4,'0'),
-      date:today(),customer:patient.name,address:'',lines,currency,quote:'',paid:false,payments:[],careVisit:visits[0].id};
+      date:today(),customer:patient.name,address:'',customerPhone:patient.phone,customerEmail:patient.email,lines,currency,quote:'',paid:false,payments:[],careVisit:visits[0].id};
     current.sales.push(invoice);
     for (const visit of visits) markVisitBilled.run(invoice.id,visit.id);
     save.run(JSON.stringify(current));
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
-  return {invoice,state:current,patients:patientProfiles(),schedule:careSchedule()};
+  return {invoice,state:stateForClient(current),patients:patientProfiles(),schedule:careSchedule()};
 }
 
 const frontend = fileURLToPath(new URL('../frontend', import.meta.url));
@@ -429,7 +439,7 @@ const server = createServer(async (req,res) => {
     if (!invoice) return json(404,{error:'Invoice not found.'});
     try {
       const billing = invoice.billing || JSON.parse(get.get().state).settings.billing || {};
-      const pdf = await invoicePdf(businessLetterhead(invoice),billing,resolve(frontend,'medistra-logo-original.png'));
+      const pdf = await invoicePdf(businessLetterhead(invoiceCustomer(invoice)),billing,resolve(frontend,'medistra-logo-original.png'));
       return res.writeHead(200,{'Content-Type':'application/pdf',
         'Content-Disposition':'attachment; filename="Medistra-' + invoice.id + '.pdf"',
         'Content-Length':pdf.length}).end(pdf);
@@ -465,7 +475,7 @@ const server = createServer(async (req,res) => {
     try {
       const patient = checkPatient(await body(req,20000));
       const id = randomUUID();
-      addPatient.run(id,patient.name,patient.phone,patient.age,patient.gender,patient.primaryCondition,today());
+      addPatient.run(id,patient.name,patient.phone,patient.age,patient.gender,patient.primaryCondition,today(),patient.email);
       return json(201,{patient:{id,...patient},patients:patientProfiles()});
     } catch (error) { return json(400,{error:error.message}); }
   }
@@ -473,9 +483,10 @@ const server = createServer(async (req,res) => {
   if (req.method === 'PATCH' && patientPath) {
     try {
       const id = patientPath[1];
-      const patient = checkPatient(await body(req,20000));
-      const result = db.prepare('UPDATE patients SET name=?,phone=?,age=?,gender=?,primary_condition=? WHERE id=?')
-        .run(patient.name,patient.phone,patient.age,patient.gender,patient.primaryCondition,id);
+      const input = await body(req,20000);
+      const patient = checkPatient(input);
+      const result = db.prepare('UPDATE patients SET name=?,phone=?,age=?,gender=?,primary_condition=?,email=COALESCE(?,email) WHERE id=?')
+        .run(patient.name,patient.phone,patient.age,patient.gender,patient.primaryCondition,input.email == null ? null : patient.email,id);
       if (!result.changes) return json(404,{error:'Patient not found.'});
       return json(200,{patient:{id,...patient},patients:patientProfiles()});
     } catch (error) { return json(400,{error:error.message}); }
@@ -494,7 +505,10 @@ const server = createServer(async (req,res) => {
       return json(400,{error:error.message});
     }
   }
-  if (req.method === 'GET' && path === '/api/state') return json(200,JSON.parse(get.get().state));
+  if (req.method === 'GET' && path === '/api/state') {
+    const current = JSON.parse(get.get().state);
+    return json(200,stateForClient(current));
+  }
   if (req.method === 'POST' && path === '/api/actions') {
     try {
       const action = await body(req);
@@ -504,7 +518,7 @@ const server = createServer(async (req,res) => {
         const next = mutate(current,action,today(),randomUUID);
         save.run(JSON.stringify(next));
         db.exec('COMMIT');
-        return json(200,next);
+        return json(200,stateForClient(next));
       } catch (error) {
         db.exec('ROLLBACK');
         throw error;

@@ -503,6 +503,7 @@ function patientEditor(id) {
   const fields = '<div class="patient-form-grid">' +
     input('Patient name','name','text',patient?.name,'required maxlength="160"') +
     input('Phone (optional)','phone','tel',patient?.phone,'maxlength="48"') +
+    input('Email (optional)','email','email',patient?.email,'maxlength="240"') +
     input('Age in years','age','number',patient?.age,'required min="0" max="130" step="1"') +
     '<label>Gender<select name="gender">' + ['Not specified','Female','Male','Other'].map(option=>
       '<option' + (option === patient?.gender ? ' selected' : '') + '>' + option + '</option>'
@@ -825,7 +826,9 @@ function documentEditor(isQuote) {
   const {currency} = state.settings;
   const customers = new Map([...state.quotes, ...state.sales].map(document => [document.customer, document.address]));
   openEditor(isQuote ? 'New quotation' : 'Record sale',
-    grid(input('Customer / organization','customer','text','','required list="saved-customers"'),input('Customer address (optional)','address','text','','')) +
+    grid(input('Customer / organization','customer','text','','required list="saved-customers"'),input('Customer address (optional)','address','text','',''),
+      input('Customer phone (optional)','customerPhone','tel','','maxlength="240"'),
+      input('Customer email (optional)','customerEmail','email','','maxlength="240"')) +
     '<datalist id="saved-customers">' + [...customers.keys()].sort().map(customer => '<option value="' + escape(customer) + '"></option>').join('') + '</datalist>' +
     '<div id="lines"></div>' + button('Add line','add-line') + '<p>Total <strong id="draft-total"></strong></p>',
     isQuote ? 'Save quotation' : 'Confirm sale', data => {
@@ -837,7 +840,7 @@ function documentEditor(isQuote) {
       const lines = ids.map((product,index) => ({
         product,qty:Number(quantities[index]),price:Math.round(Number(prices[index]) * 100)
       }));
-      return change({type:isQuote ? 'quote' : 'sale',currency,customer,address:data.get('address'),lines});
+      return change({type:isQuote ? 'quote' : 'sale',currency,customer,address:data.get('address'),customerPhone:data.get('customerPhone'),customerEmail:data.get('customerEmail'),lines});
     });
   $('[name=customer]').addEventListener('change', event => {
     const address = $('[name=address]');
@@ -870,6 +873,17 @@ function invoicePaymentDetails(billing, id, instructions) {
     '</div>' + (instructions ? '<p>' + escape(instructions) + '</p>' : '') + '</section>';
 }
 
+const invoiceContactIcons = {
+  Location:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  Phone:'<path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a13 13 0 0 1-7-7l2-2Z"/>',
+  Email:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/>'
+};
+function invoiceContacts(details) {
+  return details.filter(([,value])=>value).map(([label,value])=>
+    `<div class="invoice-contact-line"><svg viewBox="0 0 24 24" aria-hidden="true">${invoiceContactIcons[label]}</svg><span><span class="visually-hidden">${label}: </span>${escape(value)}</span></div>`
+  ).join('');
+}
+
 async function printDocument(id) {
   const d = [...state.quotes, ...state.sales].find(item => item.id === id);
   if (!d) return;
@@ -878,7 +892,8 @@ async function printDocument(id) {
   const title = isQuote ? 'Quotation' : 'Invoice';
   const defaults = !d.business || ['Medstock','Stockfolio','Medistra Therapeutics',state.settings.business].includes(d.business) ? state.settings : {};
   const issuer = defaults.business || d.business;
-  const contact = ['businessAddress','businessEmail','businessPhone'].map(field=>d[field] || defaults[field]).filter(Boolean).map(escape).join('<br>');
+  const contact = invoiceContacts([['Location',d.businessAddress || defaults.businessAddress],['Phone',d.businessPhone || defaults.businessPhone],['Email',d.businessEmail || defaults.businessEmail]]);
+  const customerContact = invoiceContacts([['Location',d.address],['Phone',d.customerPhone],['Email',d.customerEmail]]);
   const payments = d.payments || [];
   const status = paymentStatus(d);
   const download = $('#preview-download');
@@ -887,7 +902,7 @@ async function printDocument(id) {
   $('#preview-error').textContent = '';
   $('#paper').innerHTML = `<div class="invoice-heading"><div class="invoice-supplier"><div class="brand invoice-brand">${medistraMark} Medistra Therapeutics</div><strong class="invoice-issuer">${escape(issuer)}</strong><div class="invoice-contact">${contact}</div>${billing.kraPin ? '<div class="invoice-contact">KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
     <div class="invoice-document"><h1>${title}</h1><strong class="invoice-number">${escape(id)}</strong><div class="invoice-document-meta"><span>Issue date <b>${shortDate(d.date)}</b></span>${isQuote ? '' : '<span>Status ' + statusPill(status) + '</span>'}</div></div></div>
-    <div class="invoice-billed"><small>Billed to</small><strong>${escape(d.customer)}</strong><div>${escape(d.address)}</div></div>` +
+    <div class="invoice-billed"><small>Billed to</small><strong>${escape(d.customer)}</strong><div class="invoice-contact">${customerContact}</div></div>` +
     table(['Description','SKU / Batch','Qty','Rate','Amount'], d.lines.flatMap((line,index) => [
       ...(line.visitDate && line.visitId !== d.lines[index-1]?.visitId ? [[
         '<strong>Visit · ' + shortDate(line.visitDate) + '</strong>','','','',''

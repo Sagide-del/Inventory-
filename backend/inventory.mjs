@@ -136,7 +136,8 @@ export function mutate(state,action,date,idFactory) {
         return {product:p.id,name:p.variant ? p.name + ' · ' + p.variant : p.name,sku:p.sku,unit:p.unit,batch:'',serial:p.serial || '',qty:line.qty,price:line.price};
       });
       if (!Number.isSafeInteger(lines.reduce((sum,line) => sum + line.qty * line.price,0))) fail('Document total is too high.');
-      const doc = {...state.settings,customer:text(action.customer,'customer'),address:text(action.address,'address',true),lines};
+      const doc = {...state.settings,customer:text(action.customer,'customer'),address:text(action.address,'address',true),
+        customerPhone:text(action.customerPhone,'customer phone',true),customerEmail:text(action.customerEmail,'customer email',true),lines};
       if (action.type === 'sale') return recordSale(state,doc,date);
       return {...state,quotes:[...state.quotes,{...doc,id:number('Q',(state.numberOffsets?.quotes || 0) + state.quotes.length),date,invoice:''}]};
     }
