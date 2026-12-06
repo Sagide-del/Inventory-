@@ -822,3 +822,54 @@ body{background:var(--app-bg)}
   #login .login-brand { display:none; }
   #login-form .login-input input { font-size:16px; }
 }
+
+.workspace-title { display:flex; align-items:center; gap:12px; min-width:0; }
+.home-care-page #title { font-family:"Plus Jakarta Sans",system-ui,sans-serif; color:#1e293b; }
+.care-brand-icon {
+  flex:0 0 48px;
+  height:48px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:#eff6ff;
+}
+.care-brand-icon img { width:34px; height:auto; mix-blend-mode:multiply; }
+.home-care-page .account-menu summary { box-shadow:0 0 0 1px #dbe2ea; }
+.patient-profile > header { background:#fff; box-shadow:0 10px 15px -3px #0000000d; }
+.patient-profile header h2 { font-size:24px; font-weight:800; }
+.patient-profile header p { margin:10px 0 0; }
+.patient-profile .patient-actions { display:grid; justify-items:start; max-width:none; }
+.patient-profile .patient-actions .primary { min-height:48px; border-radius:12px; }
+.patient-secondary-actions { display:flex; flex-wrap:wrap; gap:4px 12px; }
+.patient-secondary-actions button {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:44px;
+  padding:0;
+  background:transparent;
+  color:var(--medistra-blue);
+}
+.patient-secondary-actions svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; }
+.patient-secondary-actions button:hover,.care-timeline-item .invoice-link:hover { text-decoration:underline; }
+.care-calendar .care-day,.care-calendar .care-day[aria-pressed=true] { background:transparent; box-shadow:none; color:#1e293b; }
+.care-calendar button.care-day:hover { background:#eff6ff; }
+.care-calendar .care-day-number { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; }
+.care-calendar [aria-pressed=true]:not([aria-current=date]) .care-day-number { text-decoration:underline; }
+.care-calendar [aria-current=date] .care-day-number { color:#fff; background:#0056d2; }
+.care-calendar .care-dot { width:8px; height:8px; }
+.care-month-arrow { min-width:44px; min-height:44px; padding:0; background:transparent; color:#1e293b; font-size:1.6rem; }
+.care-month-arrow:hover { background:#eff6ff; }
+.care-timeline-item::before { background:#0056d2; border:2px solid #fff; box-shadow:0 0 0 1px #0056d2; }
+.care-timeline-item p { color:#172033; }
+.care-timeline-item .invoice-link { color:#0056d2; font-weight:800; }
+@media screen and (max-width:860px) {
+  .home-care-page > .appbar { min-height:0; padding:0; border:0; }
+  .home-care-page .appbar > .brand { display:none; }
+  .home-care-page > .account-menu { top:21px; }
+  .shell.home-care-page .workspace-heading { padding-right:52px; }
+}
+@media screen and (max-width:380px) {
+  .home-care-page .workspace-heading { flex-wrap:wrap; }
+  .home-care-page .workspace-title { flex-basis:100%; }
+}

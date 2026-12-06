@@ -106,6 +106,8 @@ function animateChange(element, keyframes, duration) {
 function render(motion) {
   const section = sectionFor(page);
   const tabs = sectionTabs[section];
+  $('.care-brand-icon').hidden = section !== 'Home Care';
+  $('.shell').classList.toggle('home-care-page',section === 'Home Care');
   $('#title').textContent = section === 'Overview' ? 'Operations overview' : section;
   $('.shell').classList.toggle('inventory-page',page === 'Inventory');
   $('.shell').classList.toggle('record-page',Boolean(recordFilters[page]));
@@ -310,8 +312,8 @@ function calendarGrid(date,appointments,mini = false) {
     const statuses = [...new Set(appointments.filter(item=>item.date === day).map(item=>item.status))];
     const description = displayDay(day,{dateStyle:'full'}) + (statuses.length ? ', ' + statuses.map(status=>careStatus[status]).join(', ') : '');
     const dots = statuses.map(status=>'<i class="care-dot dot-' + status + '"></i>').join('');
-    const content = `<span>${index+1}</span><span class="care-dots" aria-hidden="true">${dots}</span>`;
-    return mini ? `<span class="care-day" title="${escape(description)}">${content}</span>` :
+    const content = `<span class="care-day-number">${index+1}</span><span class="care-dots" aria-hidden="true">${dots}</span>`;
+    return mini ? `<span class="care-day" ${day === today() ? 'aria-current="date"' : ''} title="${escape(description)}">${content}</span>` :
       `<button type="button" class="care-day" data-action="care-day" data-id="${day}" aria-label="${escape(description)}" aria-pressed="${day === date}" ${day === today() ? 'aria-current="date"' : ''}>${content}</button>`;
   }).join('');
   return `<div class="care-grid${mini ? ' care-mini' : ''}">${weekdays.map(day=>'<small>'+day+'</small>').join('')}${'<span aria-hidden="true"></span>'.repeat(offset)}${dates}</div>`;
@@ -320,6 +322,13 @@ function calendarGrid(date,appointments,mini = false) {
 const careTime = time => String(time || '').match(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/)?.[0].slice(0,5) || '';
 const careLegend = '<div class="care-legend">' + Object.entries(careStatus).map(([status,label])=>'<span><i class="care-dot dot-' + status + '"></i>' + label + '</span>').join('') + '</div>';
 
+function monthArrow(action, direction) {
+  const previous = direction < 0;
+  return `<button type="button" class="care-month-arrow" data-action="${action}" data-id="${direction}" aria-label="${previous ? 'Previous' : 'Next'} month"><span aria-hidden="true">${previous ? '‹' : '›'}</span></button>`;
+}
+
+const clinicalText = value => String(value || '').replace(/(?:^|\s+)Sign in to continue\.\s*$/i,'').trim();
+
 function careCalendar() {
   const date = careDay || today();
   const query = calendarSearch.trim().toLowerCase();
@@ -327,7 +336,7 @@ function careCalendar() {
   const agenda = matches.filter(item=>item.date === date);
   const heading = displayDay(date,{month:'long',year:'numeric'});
   return `<section class="panel care-calendar"><div class="heading"><h2>${heading}</h2><div class="care-month-controls">
-    ${button('Previous month','care-month','-1')}${button('Today','care-day',today())}${button('Next month','care-month','1')}</div></div>
+    ${monthArrow('care-month',-1)}${button('Today','care-day',today())}${monthArrow('care-month',1)}</div></div>
     ${calendarGrid(date,matches)}${careLegend}</section>
     <section class="panel"><h2>Agenda · ${shortDate(date)}</h2>
     ${agenda.length ? agenda.map(item=>`<article class="care-agenda-item"><div><strong>${item.time ? careTime(item.time) + ' · ' : ''}${escape(item.patient)}</strong><small>${escape(item.service)} · ${careStatus[item.status]}</small></div>
@@ -400,10 +409,10 @@ function patientProfile(id) {
   }));
   const patientCalendar = `<section class="panel care-calendar"><div class="heading">
     <h4>${displayDay(month,{month:'long',year:'numeric'})}</h4><div class="care-month-controls">
-    ${button('Previous month','patient-month','-1')}${button('Next month','patient-month','1')}</div></div>
+    ${monthArrow('patient-month',-1)}${monthArrow('patient-month',1)}</div></div>
     ${calendarGrid(month,[...appointments,...history],true)}${careLegend}</section>`;
-  const timeline = patient.visits.map(visit=>`<article class="care-timeline-item"><div class="visit-date"><span class="visit-icon" aria-hidden="true">+</span><strong>${shortDate(visit.date)}</strong><span class="visit-state">Visit logged</span></div><div class="visit-service"><strong>${escape(visit.service)}</strong><button type="button" class="invoice-link" data-action="print" data-id="${escape(visit.invoice_id)}">${escape(visit.invoice_id)} ↗</button></div><p><span>Diagnosis</span>${escape(visit.diagnosis || 'Not recorded')}</p><p class="visit-charge"><span>Charges</span><strong>${money(visit.charges + visit.additional,visit.currency)}</strong></p></article>`).join('') || '<p class="empty">No visits yet.</p>';
-  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All patients</button><header><div><h2 tabindex="-1">${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + (careTime(next.time) ? ' · ' + careTime(next.time) : '') : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(patient.primary_condition || 'Not recorded')}</strong></p></div><div class="patient-actions">${button('Log new visit','patient-visit',patient.id,true)}${button('Schedule visit','care-schedule',patient.id)}${button('Edit patient','patient-edit',patient.id)}</div></header><h3>Visit calendar</h3>${patientCalendar}<h3>Visit timeline</h3><div class="care-timeline">${timeline}</div></section>`;
+  const timeline = patient.visits.map(visit=>`<article class="care-timeline-item"><div class="visit-date"><strong>${shortDate(visit.date)}</strong><span class="visit-state">Visit logged</span></div><div class="visit-service"><strong>${escape(visit.service)}</strong><button type="button" class="invoice-link" data-action="print" data-id="${escape(visit.invoice_id)}">${escape(visit.invoice_id)} ↗</button></div><p><span>Diagnosis</span>${escape(clinicalText(visit.diagnosis) || 'Not recorded')}</p><p class="visit-charge"><span>Charges</span><strong>${money(visit.charges + visit.additional,visit.currency)}</strong></p></article>`).join('') || '<p class="empty">No visits yet.</p>';
+  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All patients</button><header><div><h2 tabindex="-1">${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + (careTime(next.time) ? ' · ' + careTime(next.time) : '') : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(clinicalText(patient.primary_condition) || 'Not recorded')}</strong></p></div><div class="patient-actions">${button('<span aria-hidden="true">+</span> Log new visit','patient-visit',patient.id,true)}<div class="patient-secondary-actions">${button('<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/></svg> Schedule visit','care-schedule',patient.id)}${button('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3z"/></svg> Edit patient','patient-edit',patient.id)}</div></div></header><h3>Visit calendar</h3>${patientCalendar}<h3>Visit timeline</h3><div class="care-timeline">${timeline}</div></section>`;
 }
 function patientEditor(id) {
   const patient = patients.find(item=>item.id === id);
