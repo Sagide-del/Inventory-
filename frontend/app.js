@@ -41,7 +41,14 @@ const money = (cents, currency = state.settings.currency) =>
 const button = (label, action, id = '', primary = false) =>
   `<button type="button" class="${primary ? 'primary' : 'secondary'}" data-action="${action}" data-id="${escape(id)}">${label}</button>`;
 const badge = (label, warning = false) => `<span class="pill${warning ? ' warn' : ''}">${label}</span>`;
-const table = (heads, rows, empty) => rows.length ? `<div class="scroll"><table><thead><tr>${heads.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(row => '<tr>' + row.map(cell => `<td>${cell}</td>`).join('') + '</tr>').join('')}</tbody></table></div>` : `<p class="empty">${empty}</p>`;
+const table = (heads, rows, empty) => {
+  if (!rows.length) return `<p class="empty">${empty}</p>`;
+  const header = heads.map(heading => `<th scope="col" role="columnheader">${escape(heading || 'Actions')}</th>`).join('');
+  const body = rows.map(row => `<tr role="row">${row.map((cell,index) =>
+    `<td role="cell" data-label="${escape(heads[index] || 'Actions')}">${cell}</td>`
+  ).join('')}</tr>`).join('');
+  return `<div class="scroll"><table role="table"><thead role="rowgroup"><tr role="row">${header}</tr></thead><tbody role="rowgroup">${body}</tbody></table></div>`;
+};
 const panel = (title, body) => `<section class="panel"><h2>${title}</h2>${body}</section>`;
 
 async function api(path, options) {
@@ -452,6 +459,7 @@ $('#login-form').addEventListener('submit',async event=>{
   const submit = form.querySelector('button');
   $('#login-error').textContent = '';
   submit.disabled = true;
+  submit.textContent = 'Signing in…';
   try {
     setTabToken('');
     const login = await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))});
@@ -470,6 +478,7 @@ $('#login-form').addEventListener('submit',async event=>{
     $('#login-error').textContent = error.message;
   } finally {
     submit.disabled = false;
+    submit.textContent = 'Sign in';
   }
 });
 $('#logout').addEventListener('click',async()=>{
