@@ -48,7 +48,7 @@ function verificationPage(invoice) {
       '</dl><p>Confirm payment instructions with the issuing business before sending money.</p>';
   }
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>Invoice verification | Medistra Therapeutics</title><style>body{margin:0;background:#f4efe9;color:#28241f;font:1rem system-ui,sans-serif;padding:20px}main{max-width:530px;margin:8vh auto;padding:26px;background:#fffefa;border:1px solid #e7ded3;border-radius:18px}strong{color:#80382b;font-family:Georgia,serif;font-size:1.3rem}h1{font-size:1.75rem}p{line-height:1.5}dl{display:grid;gap:10px;grid-template-columns:1fr 1fr;border-block:1px solid #e7ded3;padding:15px 0}dt{color:#61564b}dd{margin:0;text-align:right;font-weight:700;overflow-wrap:anywhere}</style>' +
+    '<title>Invoice verification | Medistra Therapeutics</title><style>body{margin:0;background:#f9fafb;color:#111827;font:1rem system-ui,sans-serif;padding:20px}main{max-width:530px;margin:8vh auto;padding:26px;background:#fff;border:1px solid #dbe3ef;border-radius:18px;box-shadow:0 8px 30px #0056d214}strong{color:#0056d2;font-family:system-ui,sans-serif;font-size:1.3rem}h1{font-size:1.75rem}p{line-height:1.5}dl{display:grid;gap:10px;grid-template-columns:1fr 1fr;border-block:1px solid #dbe3ef;padding:15px 0}dt{color:#4b5563}dd{margin:0;text-align:right;font-weight:700;overflow-wrap:anywhere}</style>' +
     '<main><strong>Medistra Therapeutics</strong>' + result + '</main></html>';
 }
 
