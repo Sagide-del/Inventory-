@@ -459,13 +459,12 @@ async function printDocument(id) {
   const issuer = defaults.business || d.business;
   const contact = ['businessAddress','businessEmail','businessPhone'].map(field=>d[field] || defaults[field]).filter(Boolean).map(escape).join('<br>');
   const payments = d.payments || [];
+  const status = paymentStatus(d);
   const printButton = $('#preview-print');
   printButton.disabled = !isQuote;
-  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="brand invoice-brand">${medistraMark} Medistra Therapeutics</div><small class="invoice-identity-label">Issued by</small><strong class="invoice-issuer">${escape(issuer)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
-    <div><h1>${title}</h1><strong class="invoice-number">${escape(id)}</strong></div></div>
-    <div class="invoice-meta"><div><small>Bill to</small><strong>${escape(d.customer)}</strong><div>${escape(d.address)}</div></div>
-    <div><small>Issued</small><strong>${shortDate(d.date)}</strong>${d.quote ? '<div>Quote ' + escape(d.quote) + '</div>' : ''}${d.etimsReference ? '<div>eTIMS reference ' + escape(d.etimsReference) + '</div>' : ''}</div>
-    ${isQuote ? '' : '<div><small>Payment status</small>' + badge(paymentStatus(d),!d.paid) + '</div>'}</div>` +
+  $('#paper').innerHTML = `<div class="invoice-heading"><div class="invoice-supplier"><div class="brand invoice-brand">${medistraMark} Medistra Therapeutics</div><strong class="invoice-issuer">${escape(issuer)}</strong><div class="invoice-contact">${contact}</div>${billing.kraPin ? '<div class="invoice-contact">KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
+    <div class="invoice-document"><h1>${title}</h1><strong class="invoice-number">${escape(id)}</strong><div class="invoice-document-meta"><span>Issue date <b>${shortDate(d.date)}</b></span>${isQuote ? '' : '<span>Status ' + statusPill(status) + '</span>'}</div></div></div>
+    <div class="invoice-billed"><small>Billed to</small><strong>${escape(d.customer)}</strong><div>${escape(d.address)}</div></div>` +
     table(['Description','SKU / Batch','Qty','Rate','Amount'], d.lines.map(line => [
       '<strong>' + escape(line.name) + '</strong><small class="row-note">' + escape(line.unit) + '</small>',
       escape(line.sku) + (line.batch ? ' / ' + escape(line.batch) : ''),line.qty,

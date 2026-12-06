@@ -80,7 +80,7 @@ const findFile = db.prepare('SELECT * FROM files WHERE id=?');
 const insertFile = db.prepare('INSERT INTO files VALUES (?,?,?,?,?)');
 const fileBytes = db.prepare('SELECT COALESCE(SUM(size),0) AS size FROM files');
 function initializeBusiness() {
-  const address = process.env.STOCKFOLIO_BUSINESS_ADDRESS?.trim() || 'Daima Towers M4, Eldoret';
+  const address = process.env.STOCKFOLIO_BUSINESS_ADDRESS?.trim() || 'Eldoret';
   const email = process.env.STOCKFOLIO_BUSINESS_EMAIL?.trim() || 'medistratherapheuticsltd@gmail.com';
   const phone = process.env.STOCKFOLIO_BUSINESS_PHONE?.trim() || '+254 716 548 182';
   const encodedLogo = process.env.STOCKFOLIO_BUSINESS_LOGO_BASE64?.trim();
