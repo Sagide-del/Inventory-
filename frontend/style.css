@@ -994,3 +994,38 @@ body{background:var(--app-bg)}
 .care-timeline-item details { margin-top:12px; }
 .care-timeline-item summary { cursor:pointer; color:var(--medistra-blue); font-weight:650; }
 .dot-unbilled { color:#7855b5; }
+
+.operations-dashboard { display:grid; gap:18px; }
+.operations-summary {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  margin:0;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:#fff;
+}
+.operations-summary > div { min-width:0; padding:16px; overflow-wrap:anywhere; }
+.operations-summary > div + div { border-left:1px solid var(--line); }
+.operations-summary dt { color:#475569; font-size:.8rem; font-weight:700; }
+.operations-summary dd { margin:6px 0 0; }
+.operations-summary strong { display:block; font-size:clamp(1.1rem,2vw,1.55rem); font-variant-numeric:tabular-nums; }
+.operations-summary small { display:block; margin-top:5px; color:#475569; }
+.operations-registers { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:start; gap:18px; }
+.operations-registers .panel { min-width:0; }
+.operations-invoices .panel-heading { gap:8px; }
+.operations-invoices .panel-heading button,.operations-care-alert button { color:var(--medistra-blue); background:transparent; }
+.operations-invoices .panel-heading button:hover,.operations-care-alert button:hover { background:#eff6ff; }
+.operations-care-alert { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px; padding:8px 10px; border-left:3px solid #b45309; background:#fffbeb; }
+.operations-care-alert strong { font-size:.85rem; }
+.operations-trend .chart { max-height:160px; }
+.operations-trend .panel-heading { flex-wrap:wrap; gap:8px; }
+@media (max-width:1180px) {
+  .operations-registers { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:860px) {
+  .operations-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .operations-summary > div:nth-child(odd) { border-left:0; }
+  .operations-summary > div:nth-child(n+3) { border-top:1px solid var(--line); }
+  .overview-page .workspace-heading { align-items:flex-start; flex-direction:column; gap:10px; }
+  .overview-page #actions button { min-height:44px; }
+}

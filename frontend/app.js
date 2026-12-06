@@ -114,6 +114,7 @@ function render(motion) {
   $('.care-brand-icon').hidden = section !== 'Home Care';
   $('.shell').classList.toggle('home-care-page',section === 'Home Care');
   $('#title').textContent = section === 'Overview' ? 'Operations overview' : section;
+  $('.shell').classList.toggle('overview-page',page === 'Overview');
   $('.shell').classList.toggle('inventory-page',page === 'Inventory');
   $('.shell').classList.toggle('record-page',Boolean(recordFilters[page]));
   $('#workspace-date').textContent = displayDay(today(), {weekday:'short', day:'numeric', month:'long', year:'numeric'});
@@ -122,7 +123,9 @@ function render(motion) {
     else item.removeAttribute('aria-current');
   }
   const controls = {
-    Overview: '',
+    Overview: state.products.length
+      ? button('New quotation','quote') + button('Record sale','sale','',true)
+      : button('Import CSV','import') + button('Add product','product','',true),
     Inventory: button('<span aria-hidden="true">+</span> Add product','product','',true),
     Quotations: button('New quotation', 'quote', '', true),
     Sales: button('Record sale', 'sale', '', true),
@@ -1143,6 +1146,7 @@ document.addEventListener('click', event => {
       $('[data-action=range][data-id="' + id + '"]').focus();
     },
     'inspect-stock': () => { inventoryFilter = id; inventoryStatus = 'all'; page = 'Inventory'; render('page'); $('#inventory-search').focus(); },
+    'overview-care': () => { page = 'Home Care'; careView = 'list'; careFilter = 'Overdue'; patientPage = 0; selectedPatientId = ''; render('page'); loadCare(); },
     invoices: () => { page = 'Invoices'; render('page'); $('#title').focus(); },
     'add-line': addLine,
     'remove-line': () => { target.closest('.line').remove(); updateTotal(); }
