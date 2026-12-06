@@ -73,6 +73,11 @@ const insertFile = db.prepare('INSERT INTO files VALUES (?,?,?,?,?)');
 const fileBytes = db.prepare('SELECT COALESCE(SUM(size),0) AS size FROM files');
 const frontend = fileURLToPath(new URL('../frontend', import.meta.url));
 const assets = new Map([
+  ['/manifest.webmanifest',['manifest.webmanifest','application/manifest+json']],
+  ['/sw.js',['sw.js','text/javascript']],
+  ['/icon-180.png',['icon-180.png','image/png']],
+  ['/icon-192.png',['icon-192.png','image/png']],
+  ['/icon-512.png',['icon-512.png','image/png']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript']],
   ['/vendor/qrcode-generator.js',['vendor/qrcode-generator.js','text/javascript']],
   ['/dashboard.js',['dashboard.js','text/javascript']], ['/import.js',['import.js','text/javascript']],

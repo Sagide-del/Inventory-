@@ -675,3 +675,7 @@ api('/api/session').then(session=>{
   $('.shell').hidden = false;
   $('#content').textContent = error.message;
 });
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(error=>console.warn('Stockfolio install support could not start.',error));
+}
