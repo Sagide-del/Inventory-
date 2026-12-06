@@ -43,9 +43,8 @@ function dashboard({products, sales, low, recentInvoices}) {
     ['Open quotations', openQuotes.length, 'Awaiting confirmation', 'quote', 'Quotations'],
     ['Unpaid invoices', unpaid.length, money(unpaid.reduce((sum,d) => sum + balance(d),0)) + ' outstanding', 'invoice', 'Invoices']
   ];
-  const cards = metrics.map(([label,value,detail,tone,iconPage]) => {
-    const icon = document.querySelector(`.workspace-nav [data-page="${iconPage}"] svg`)?.outerHTML || '<span aria-hidden="true">•</span>';
-    return `<article class="card metric-card metric-${tone}"><div class="metric-label">${label}<span class="metric-icon">${icon}</span></div><strong>${value}</strong><small>${detail}</small>${tone === 'sales' ? sparkline : ''}</article>`;
+  const cards = metrics.map(([label,value,detail,tone]) => {
+    return `<article class="card metric-card metric-${tone}"><div class="metric-label">${label}</div><strong>${value}</strong><small>${detail}</small>${tone === 'sales' ? sparkline : ''}</article>`;
   }).join('');
   const bars = intervals.map((bin,index) => {
     const label = displayDay(bin.start, step === 1 ? {weekday:'short'} : {day:'numeric',month:'short'});
