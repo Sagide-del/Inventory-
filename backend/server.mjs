@@ -187,9 +187,50 @@ function patientProfiles() {
   });
 }
 
+db.exec(`CREATE TABLE IF NOT EXISTS care_appointments (
+  id TEXT PRIMARY KEY, patient_id TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL,
+  service TEXT NOT NULL, recurrence INTEGER NOT NULL DEFAULT 0, visit_id TEXT NOT NULL DEFAULT ''
+)`);
+const allAppointments = db.prepare('SELECT a.*, p.name AS patient, v.invoice_id FROM care_appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN care_visits v ON v.id=a.visit_id ORDER BY a.date,a.time,a.id');
+const unscheduledVisits = db.prepare(`SELECT v.id AS visit_id,v.patient_id,v.date,v.service,v.patient,v.invoice_id
+  FROM care_visits v WHERE v.patient_id != '' AND NOT EXISTS (SELECT 1 FROM care_appointments a WHERE a.visit_id=v.id)`);
+const findAppointment = db.prepare('SELECT * FROM care_appointments WHERE id=?');
+const addAppointment = db.prepare('INSERT INTO care_appointments (id,patient_id,date,time,service,recurrence) VALUES (?,?,?,?,?,?)');
+const moveAppointment = db.prepare("UPDATE care_appointments SET date=?,time=?,service=?,recurrence=? WHERE id=? AND visit_id=''");
+const closeAppointment = db.prepare("UPDATE care_appointments SET visit_id=? WHERE id=? AND visit_id=''");
+const nairobiTime = () => new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+
+function appointmentData(input) {
+  const date = String(input.date || '');
+  const time = String(input.time || '');
+  const service = typeof input.service === 'string' ? input.service.trim() : '';
+  const recurrence = Number(input.recurrence || 0);
+  const parsed = new Date(date + 'T00:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== date) throw Error('Choose a valid appointment date.');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw Error('Choose a valid appointment time.');
+  if (date + time <= today() + nairobiTime()) throw Error('Choose a time in the future.');
+  if (!service || service.length > 240 || ![0,7,14].includes(recurrence)) throw Error('Check the service and repeat option.');
+  return [date,time,service,recurrence];
+}
+
+function careSchedule() {
+  const workspace = JSON.parse(get.get().state);
+  const invoices = new Map(workspace.sales.map(invoice=>[invoice.id,invoice]));
+  const now = today() + nairobiTime();
+  return [...allAppointments.all(),...unscheduledVisits.all()].sort((a,b)=>a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')).map(row=>{
+    const status = row.visit_id ? (invoices.get(row.invoice_id)?.paid ? 'paid' : 'follow-up')
+      : row.date + row.time < now ? 'missed' : 'scheduled';
+    return {...row,status};
+  });
+}
+
 function createCareVisit(input) {
   const patient = findPatient.get(String(input.patientId || ''));
   if (!patient) throw Error('Choose a patient before logging a visit.');
+  const appointment = input.appointmentId ? findAppointment.get(String(input.appointmentId)) : null;
+  if (input.appointmentId && (!appointment || appointment.patient_id !== patient.id || appointment.visit_id)) throw Error('This appointment is unavailable or has already been logged.');
+  const nextAppointment = input.nextDate ? appointmentData({date:input.nextDate,time:input.nextTime,service:input.service,recurrence:input.recurrence}) : null;
+  if (!input.nextDate && input.nextTime) throw Error('Choose a date for the next visit.');
   const care = checkCare({...input,patient:patient.name,age:patient.age,gender:patient.gender,phone:patient.phone});
   const requested = Array.isArray(input.products) ? input.products : [];
   if (requested.length > 50) throw Error('Use up to 50 products per visit.');
@@ -220,9 +261,11 @@ function createCareVisit(input) {
   try {
     save.run(JSON.stringify(current));
     addCare.run(id,care.patient,care.age,care.gender,care.service,care.charges,current.settings.currency,care.notes,today(),care.phone,care.diagnosis,care.additional,JSON.stringify(lines.filter(line=>line.product).map(({product,qty})=>({id:product,qty}))),invoice.id,patient.id);
+    if (appointment && !closeAppointment.run(id,appointment.id).changes) throw Error('This appointment has already been logged.');
+    if (nextAppointment) addAppointment.run(randomUUID(),patient.id,...nextAppointment);
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
-  return {patients:patientProfiles(),state:current};
+  return {patients:patientProfiles(),state:current,schedule:careSchedule()};
 }
 
 const frontend = fileURLToPath(new URL('../frontend', import.meta.url));
@@ -341,6 +384,22 @@ const server = createServer(async (req,res) => {
     const invoice = findInvoice(verificationRequest[1]);
     if (!invoice) return json(404,{error:'Invoice not found.'});
     return json(200,{path:'/verify/invoice/' + invoice.id + '/' + invoiceSignature(invoice)});
+  }
+  if (req.method === 'GET' && path === '/api/care/summary') return json(200,{missed:careSchedule().filter(item=>item.status === 'missed').length});
+  if (req.method === 'GET' && path === '/api/care/schedule') return json(200,careSchedule());
+  if (req.method === 'POST' && path === '/api/care/schedule') {
+    try {
+      const input = await body(req,10000);
+      const values = appointmentData(input);
+      if (input.id) {
+        if (!moveAppointment.run(...values,String(input.id)).changes) return json(404,{error:'This appointment cannot be rescheduled.'});
+      } else {
+        const patient = findPatient.get(String(input.patientId || ''));
+        if (!patient) throw Error('Choose an existing patient.');
+        addAppointment.run(randomUUID(),patient.id,...values);
+      }
+      return json(200,careSchedule());
+    } catch (error) { return json(400,{error:error.message}); }
   }
   if (req.method === 'GET' && path === '/api/patients') return json(200,patientProfiles());
   if (req.method === 'POST' && path === '/api/patients') {

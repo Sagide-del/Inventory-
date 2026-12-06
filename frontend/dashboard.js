@@ -10,7 +10,7 @@ function offsetDay(date, days) {
   return day.toISOString().slice(0,10);
 }
 
-function dashboard({products, sales, low, recentInvoices}) {
+function dashboard({products, sales, low, missedCare, recentInvoices}) {
   const date = today();
   const expiryLimit = offsetDay(date,30);
   const expiring = products.filter(p => p.qty > 0 && p.expiry && p.expiry <= expiryLimit);
@@ -72,5 +72,6 @@ function dashboard({products, sales, low, recentInvoices}) {
   const secondary = products.length ? button('New quotation','quote') : button('Import CSV','import');
   const hero = `<section class="overview-lead"><div class="lead-copy"><h2>Today’s operations</h2><p>${attentionMessage}</p><div class="lead-actions">${primary}${secondary}</div></div>
     </section>`;
-  return `${hero}<div class="metrics">${cards}</div><div class="dashboard-grid">${trend}${health}</div><div class="dashboard-bottom">${panel('Inventory worklist', table(['Product','On hand','Priority',''],workRows,'No low-stock or expiring items to review.'))}${panel('Recent invoices',recentInvoices(sales.slice(0,4),'<p class="empty">New invoices appear here when a sale is confirmed.</p>'))}</div>`;
+  const careAlert = missedCare ? `<div class="panel care-alert"><strong>${missedCare} missed care ${missedCare === 1 ? 'visit' : 'visits'}</strong>${button('Review appointments','care-missed')}</div>` : '';
+  return `${hero}${careAlert}<div class="metrics">${cards}</div><div class="dashboard-grid">${trend}${health}</div><div class="dashboard-bottom">${panel('Inventory worklist', table(['Product','On hand','Priority',''],workRows,'No low-stock or expiring items to review.'))}${panel('Recent invoices',recentInvoices(sales.slice(0,4),'<p class="empty">New invoices appear here when a sale is confirmed.</p>'))}</div>`;
 }
