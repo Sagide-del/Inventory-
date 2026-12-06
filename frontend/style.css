@@ -724,3 +724,100 @@ body{background:var(--app-bg)}
   .patient-row .record-value { max-width:28vw; }
   .care-calendar .heading { flex-wrap:wrap; }
 }
+
+@font-face {
+  font-family:"Plus Jakarta Sans";
+  src:url("/plus-jakarta-sans.woff2") format("woff2");
+  font-weight:400 800;
+  font-display:swap;
+}
+#login {
+  width:min(1160px,calc(100% - 48px));
+  max-width:none;
+  margin:clamp(24px,6vh,64px) auto;
+  border:1px solid #e2e8f0;
+  border-radius:24px;
+  background:#fff;
+  color:#1e293b;
+  font-family:"Plus Jakarta Sans",system-ui,sans-serif;
+  box-shadow:0 24px 64px #0f172a16;
+}
+#login .login-brand {
+  gap:26px;
+  min-height:0;
+  justify-content:center;
+  padding:clamp(28px,4vw,56px);
+  background:#0f172a;
+}
+#login .login-brand::before { content:none; }
+#login .login-intro h1 {
+  max-width:14ch;
+  margin:0;
+  color:#fff;
+  font:800 clamp(2.15rem,3.6vw,3.65rem)/1.1 "Plus Jakarta Sans",system-ui,sans-serif;
+  letter-spacing:-.045em;
+}
+#login .login-intro p { max-width:39ch; margin:14px 0 0; color:#e2e8f0; font-size:1rem; }
+#login .login-art {
+  width:100%;
+  height:auto;
+  margin:0;
+  border-radius:14px;
+  mask-image:none;
+  object-position:center;
+}
+#login-form {
+  width:min(100%,492px);
+  max-width:none;
+  justify-self:center;
+  padding:clamp(24px,4.4vw,60px);
+  background:#fff;
+  color:#1e293b;
+}
+#login .login-form-brand { margin:0 0 14px; }
+#login .login-form-brand .brand {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  color:#1e293b;
+  font:800 clamp(1.1rem,2.1vw,1.42rem)/1.25 "Plus Jakarta Sans",system-ui,sans-serif;
+  text-align:center;
+}
+#login .login-form-brand .brand-logo { width:76px; height:76px; object-fit:contain; }
+#login-form h2 { color:#1e293b; font:800 1.75rem/1.2 "Plus Jakarta Sans",system-ui,sans-serif; margin:0; }
+#login-form label,
+#login .login-form-heading p,
+#login .login-footer,
+#login .password-help p { color:#1e293b; }
+#login-form .login-input input {
+  height:48px;
+  background:#fff;
+  border-color:#cbd5e1;
+  color:#1e293b;
+}
+#login-form .login-input input:focus { border-color:#65a3f3; box-shadow:0 0 0 3px #dbeafe; }
+#login .password-help summary {
+  list-style:none;
+  color:#0056d2;
+  font-weight:650;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+#login .password-help summary::-webkit-details-marker { display:none; }
+#login-form > button.primary {
+  width:100%;
+  min-height:48px;
+  border-radius:10px;
+  background:#0056d2;
+  color:#fff;
+  box-shadow:0 4px 10px #0056d22e;
+}
+#login-form > button.primary:hover { background:#0047ad; }
+#login-form > button.primary:active { background:#003c91; }
+@media screen and (max-width:760px) {
+  #login:not([hidden]) { display:block; width:100%; min-height:100dvh; margin:0; border:0; border-radius:0; }
+  #login-form { margin-inline:auto; padding:clamp(22px,6vw,36px); }
+  #login .login-brand { display:none; }
+  #login-form .login-input input { font-size:16px; }
+}
