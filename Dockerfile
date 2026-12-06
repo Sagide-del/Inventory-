@@ -5,7 +5,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends gosu \
     && rm -rf /var/lib/apt/lists/*
 
-COPY package.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 COPY backend ./backend
 COPY frontend ./frontend
 COPY licenses ./licenses

@@ -787,6 +787,7 @@ function invoicePaymentDetails(billing, id, instructions) {
 
 async function printDocument(id) {
   const d = [...state.quotes, ...state.sales].find(item => item.id === id);
+  if (!d) return;
   const billing = d.billing || state.settings.billing || {};
   const isQuote = id.startsWith('Q-');
   const title = isQuote ? 'Quotation' : 'Invoice';
@@ -795,8 +796,10 @@ async function printDocument(id) {
   const contact = ['businessAddress','businessEmail','businessPhone'].map(field=>d[field] || defaults[field]).filter(Boolean).map(escape).join('<br>');
   const payments = d.payments || [];
   const status = paymentStatus(d);
-  const printButton = $('#preview-print');
-  printButton.disabled = !isQuote;
+  const download = $('#preview-download');
+  download.hidden = isQuote;
+  download.dataset.id = id;
+  $('#preview-error').textContent = '';
   $('#paper').innerHTML = `<div class="invoice-heading"><div class="invoice-supplier"><div class="brand invoice-brand">${medistraMark} Medistra Therapeutics</div><strong class="invoice-issuer">${escape(issuer)}</strong><div class="invoice-contact">${contact}</div>${billing.kraPin ? '<div class="invoice-contact">KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
     <div class="invoice-document"><h1>${title}</h1><strong class="invoice-number">${escape(id)}</strong><div class="invoice-document-meta"><span>Issue date <b>${shortDate(d.date)}</b></span>${isQuote ? '' : '<span>Status ' + statusPill(status) + '</span>'}</div></div></div>
     <div class="invoice-billed"><small>Billed to</small><strong>${escape(d.customer)}</strong><div>${escape(d.address)}</div></div>` +
@@ -809,31 +812,7 @@ async function printDocument(id) {
     (payments.length ? '<h2>Payments received</h2>' + table(['Date','Method','Reference','Amount'],payments.map(p=>[
       escape(p.date),escape(p.mode),escape(p.reference || '—'),money(p.amount,d.currency)]),'') : '') +
     (!isQuote && balance(d) > 0 ? invoicePaymentDetails(billing,id,d.paymentInstructions) : '');
-  const preview = $('#document-preview');
-  if (!isQuote) $('#paper').insertAdjacentHTML('beforeend','<section class="invoice-verification" aria-live="polite"><strong>Verify this invoice</strong><p>Preparing your verification QR code…</p></section>');
-  const verificationBlock = $('#paper .invoice-verification');
-  preview.showModal();
-  try {
-    if (isQuote) {
-      printButton.disabled = false;
-      return;
-    }
-    const result = await api('/api/invoices/' + encodeURIComponent(id) + '/verification');
-    if (!verificationBlock.isConnected) return;
-    const url = new URL(result.path,window.location.origin);
-    const qr = qrcode(0,'M');
-    qr.addData(url.href);
-    qr.make();
-    const image = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qr.createSvgTag(4,16));
-    verificationBlock.innerHTML = '<a class="invoice-qr" target="_blank" rel="noopener noreferrer" href="' + escape(url.href) +
-      '"><img width="120" height="120" src="' + image + '" alt="Scan or open the invoice verification page"></a>' +
-      '<div><strong>Verify this invoice</strong><p>Scan this code to check the issuing business, invoice number, date and total.</p></div>';
-    await verificationBlock.querySelector('img').decode();
-    if (!verificationBlock.isConnected) return;
-    printButton.disabled = false;
-  } catch {
-    if (verificationBlock) verificationBlock.querySelector('p').textContent = 'Could not prepare this invoice. Close this preview and try again.';
-  }
+  $('#document-preview').showModal();
 }
 
 async function loadCompanyLogo(slot,id,business) {
@@ -931,6 +910,28 @@ function fileEditor() {
 
 $('#record-close').addEventListener('click',()=>$('#record-detail').close());
 $('#preview-close').addEventListener('click',()=>$('#document-preview').close());
+$('#preview-download').addEventListener('click',async event=>{
+  const button = event.currentTarget;
+  const {id} = button.dataset;
+  button.disabled = true;
+  $('#preview-error').textContent = '';
+  try {
+    const response = await fetch('/api/invoices/' + encodeURIComponent(id) + '/pdf',{headers:sessionHeaders()});
+    if (!response.ok) throw Error(response.status === 401 ? 'Sign in again to download this invoice.' : 'Could not download the invoice. Please try again.');
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'Medistra-' + id + '.pdf';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  } catch (error) {
+    $('#preview-error').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 $('#preview-print').addEventListener('click',()=>window.print());
 
 $('#close').addEventListener('click', () => $('#editor').close());

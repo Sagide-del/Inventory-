@@ -5,6 +5,7 @@ import {mkdirSync, readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {mutate, initialState, today, businessName} from './inventory.mjs';
+import {invoicePdf} from './invoice-pdf.mjs';
 import {googleAuth} from './google-auth.mjs';
 
 const filename = process.env.MEDSTOCK_DB || './data/medstock.sqlite';
@@ -386,6 +387,21 @@ const server = createServer(async (req,res) => {
       return json(201,listFiles.all());
     } catch (error) {
       return json(400,{error:error.message});
+    }
+  }
+  const pdfRequest = /^\/api\/invoices\/(INV-\d+)\/pdf$/.exec(path);
+  if (req.method === 'GET' && pdfRequest) {
+    const invoice = findInvoice(pdfRequest[1]);
+    if (!invoice) return json(404,{error:'Invoice not found.'});
+    try {
+      const billing = invoice.billing || JSON.parse(get.get().state).settings.billing || {};
+      const pdf = await invoicePdf(businessLetterhead(invoice),billing,resolve(frontend,'medistra-logo-original.png'));
+      return res.writeHead(200,{'Content-Type':'application/pdf',
+        'Content-Disposition':'attachment; filename="Medistra-' + invoice.id + '.pdf"',
+        'Content-Length':pdf.length}).end(pdf);
+    } catch (error) {
+      console.error('Invoice PDF generation failed',error);
+      return json(500,{error:'Could not generate the invoice PDF. Please try again.'});
     }
   }
   const verificationRequest = /^\/api\/invoices\/(INV-\d+)\/verification$/.exec(path);
