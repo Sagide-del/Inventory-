@@ -240,11 +240,11 @@ function createCareVisit(input) {
   for (const item of requested) {
     const product = products.find(value=>value.id === item.id);
     const qty = item.qty;
-    if (!product || !Number.isSafeInteger(qty) || qty < 1 || qty > 1000000) throw Error('Check each product used.');
+    if (!product || product.assetType === 'Rental' || !Number.isSafeInteger(qty) || qty < 1 || qty > 1000000) throw Error('Check each product used.');
     if (product.expiry && product.expiry < today()) throw Error(product.name + ' is expired and cannot be used.');
     if (product.qty < qty) throw Error('Insufficient stock for ' + product.name + '.');
     product.qty -= qty;
-    lines.push({product:product.id,name:product.name,sku:product.sku,unit:product.unit,batch:product.batch || '',qty,price:product.price});
+    lines.push({product:product.id,name:product.variant ? product.name + ' · ' + product.variant : product.name,sku:product.sku,unit:product.unit,batch:product.batch || '',serial:product.serial || '',qty,price:product.price});
   }
   const serviceTotal = care.charges + care.additional;
   if (serviceTotal) lines.unshift({product:'',name:care.service,sku:'CARE',unit:'Visit',batch:'',qty:1,price:serviceTotal});
@@ -260,7 +260,7 @@ function createCareVisit(input) {
   db.exec('BEGIN IMMEDIATE');
   try {
     save.run(JSON.stringify(current));
-    addCare.run(id,care.patient,care.age,care.gender,care.service,care.charges,current.settings.currency,care.notes,today(),care.phone,care.diagnosis,care.additional,JSON.stringify(lines.filter(line=>line.product).map(({product,qty})=>({id:product,qty}))),invoice.id,patient.id);
+    addCare.run(id,care.patient,care.age,care.gender,care.service,care.charges,current.settings.currency,care.notes,today(),care.phone,care.diagnosis,care.additional,JSON.stringify(lines.filter(line=>line.product).map(({product,qty,batch,serial})=>({id:product,qty,batch,serial}))),invoice.id,patient.id);
     if (appointment && !closeAppointment.run(id,appointment.id).changes) throw Error('This appointment has already been logged.');
     if (nextAppointment) addAppointment.run(randomUUID(),patient.id,...nextAppointment);
     db.exec('COMMIT');

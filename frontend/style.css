@@ -574,3 +574,25 @@ body{background:var(--app-bg)}
 .patient-calendars h4{margin:7px 0;text-align:center}
 .care-mini{gap:2px;margin-top:4px}
 .care-mini .care-day{min-height:25px;font-size:.73rem}
+
+.register-tools{grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
+.inventory-filter{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+.inventory-filter select{width:auto}
+.inventory-page #actions .primary{background:#285e92}
+.inventory-page #actions .primary:hover{background:#214c75}
+.variant-group{padding:10px 0;border-bottom:1px solid var(--line)}
+.variant-group ul{margin:0;padding:0;list-style:none}
+.variant-group .heading label{display:flex;gap:5px;align-items:center}
+.variant-group .heading select{width:auto}
+#scan-video{width:100%;max-height:40vh;background:#222;margin-bottom:10px}
+#scan-form{display:grid;gap:8px;margin-top:12px}
+@media screen and (max-width:860px){
+  .inventory-page .register-row{scroll-margin-block:180px 150px}
+  .inventory-page #inventory-results{padding-bottom:56px}
+}
+@media screen and (max-width:860px){
+  .register-row:has(>.register-menu[open])>.register-menu{grid-column:1/-1}
+  .register-row:has(>.register-menu[open])>.register-menu summary{margin-left:auto}
+  .register-row .register-menu-options{position:static;grid-template-columns:repeat(2,minmax(0,1fr));box-shadow:none;margin-top:4px;min-width:0}
+  .register-row .register-menu-options button{white-space:normal;padding-inline:6px;scroll-margin-block:180px 150px}
+}

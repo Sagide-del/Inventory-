@@ -32,6 +32,8 @@ function sessionHeaders(initial) {
 let page = 'Overview';
 let dashboardRange = 7;
 let inventoryFilter = '';
+let inventoryStatus = 'all';
+let scanStream;
 const recordFilters = {
   Quotations:{query:'',status:'All',choices:['All','Open','Converted']},
   Sales:{query:'',status:'All',choices:['All','Today','Last 7 days']},
@@ -115,17 +117,19 @@ function render(motion) {
   $('#actions').innerHTML = controls[page];
   const products = state.products;
   const sales = [...state.sales].reverse();
-  const low = products.filter(p => p.qty <= 5);
+  const low = products.filter(p => p.assetType !== 'Rental' && p.qty <= (p.reorder ?? 5));
   const expiryAlerts = products.filter(p=>p.qty > 0 && p.expiry && p.expiry <= offsetDay(today(),30)).length;
   document.querySelector('[data-page="Inventory"]')?.classList.toggle('stock-alert',expiryAlerts > 0);
   const views = {
     Overview: dashboard({products, sales, low, missedCare, recentInvoices:(docs,empty)=>recordRows('Invoices',docs,empty,true)}),
     Inventory: `<section class="register" aria-label="Product register">
       <div class="register-tools">
-        <label class="register-search"><span class="visually-hidden">Search inventory</span><input id="inventory-search" type="search" placeholder="Search name, SKU or batch" value="${escape(inventoryFilter)}"></label>
+        <label class="register-search"><span class="visually-hidden">Search inventory</span><input id="inventory-search" type="search" placeholder="Search name, SKU, barcode or batch" value="${escape(inventoryFilter)}"></label>
+        ${button('Scan','scan-stock')}
         ${registerMenu('Inventory actions',button('Import CSV','import'))}
+        <label class="inventory-filter">Filter<select id="inventory-status">${[['all','All stock'],['low','Low stock'],['expiry','Expiring soon'],['rentals','Active rentals']].map(([value,label])=>`<option value="${value}"${inventoryStatus === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
       </div>
-      <div id="inventory-results" aria-live="polite">${stockRegister(matchStock(products))}</div>
+      <div id="inventory-results" aria-live="polite">${inventoryResults()}</div>
     </section>`,
     Quotations: recordRegister('Quotations'),
     Sales: recordRegister('Sales'),
@@ -166,9 +170,13 @@ function render(motion) {
     recordFilters[page].query = event.target.value;
     updateRecordResults();
   });
+  $('#inventory-status')?.addEventListener('change',event=>{
+    inventoryStatus = event.target.value;
+    $('#inventory-results').innerHTML = inventoryResults();
+  });
   $('#inventory-search')?.addEventListener('input', event => {
     inventoryFilter = event.target.value;
-    $('#inventory-results').innerHTML = stockRegister(matchStock(products));
+    $('#inventory-results').innerHTML = inventoryResults();
   });
 }
 
@@ -243,7 +251,7 @@ function showRecord(id, kind) {
     : kind === 'Invoices' ? (doc.paid ? '' : button('Record payment','paid',id)) + button('eTIMS reference','etims',id) : '';
   $('#record-body').innerHTML = `<div class="record-detail-summary"><div><strong>${escape(doc.customer)}</strong><small>${escape(doc.id)} · ${shortDate(doc.date)}</small></div>
     <div><strong>${money(total(doc),doc.currency)}</strong>${kind === 'Sales' ? '' : statusPill(recordStatus(doc))}</div></div>
-    <ul class="record-line-items" aria-label="Line items">${doc.lines.map(line=>`<li><div><strong>${escape(line.name)}</strong><small>${line.qty} × ${escape(line.unit)} · SKU ${escape(line.sku)}${line.batch ? ' · Batch ' + escape(line.batch) : ''}</small></div><strong>${money(line.qty*line.price,doc.currency)}</strong></li>`).join('')}</ul>
+    <ul class="record-line-items" aria-label="Line items">${doc.lines.map(line=>`<li><div><strong>${escape(line.name)}</strong><small>${line.qty} × ${escape(line.unit)} · SKU ${escape(line.sku)}${line.batch ? ' · Batch ' + escape(line.batch) : line.serial ? ' · Serial ' + escape(line.serial) : ''}</small></div><strong>${money(line.qty*line.price,doc.currency)}</strong></li>`).join('')}</ul>
     ${kind === 'Invoices' ? `<p>Balance due <strong>${money(balance(doc),doc.currency)}</strong>${doc.etimsReference ? '<br>eTIMS reference ' + escape(doc.etimsReference) : ''}</p>` : ''}
     <div class="record-detail-actions">${button(previewLabel,'print',id,true)}${actions}</div>`;
   detail.dataset.id = id;
@@ -365,14 +373,14 @@ function careEditor(patientId,appointmentId = '') {
   const appointment = careAppointments.find(item=>item.id === appointmentId);
   const repeat = appointment?.recurrence || 0;
   const currency = state.settings.currency;
-  const available = state.products.filter(product=>product.qty > 0 && (!product.expiry || product.expiry >= today()));
+  const available = state.products.filter(product=>product.qty > 0 && product.assetType !== 'Rental' && (!product.expiry || product.expiry >= today()));
   const options = available.map(product=>'<option value="' + escape(product.id) + '">' + escape(product.name) + ' · ' + escape(product.batch || product.sku) + ' (' + product.qty + ' available)</option>').join('');
   openEditor('Log new home care visit',grid(
     input('Service provided','service','text',appointment?.service,'required maxlength="240"'),
     input('Service charges (' + escape(currency) + ')','charges','number','','required min="0" step="0.01"'),
     input('Additional charges (' + escape(currency) + ')','additional','number',0,'required min="0" step="0.01"')
   ) + '<label>Diagnosis / clinical details<textarea name="diagnosis" rows="3" maxlength="2000"></textarea></label><label>Additional notes<textarea name="notes" rows="3" maxlength="2000"></textarea></label>' +
-    '<fieldset><legend>Products used</legend><div id="care-products"></div>' + (options ? button('Add product used','add-care-product') : '<p class="empty">No sellable stock is available.</p>') + '</fieldset><fieldset><legend>Schedule next visit</legend>' + grid(
+    '<fieldset><legend>Products used</legend><div id="care-products"></div>' + (options ? button('Add product used','add-care-product') + button('Scan product','scan-care') : '<p class="empty">No sellable stock is available.</p>') + '</fieldset><fieldset><legend>Schedule next visit</legend>' + grid(
       input('Next date','nextDate','date',repeat ? offsetDay(today(),repeat) : '',''),
       input('Next time','nextTime','time',repeat ? appointment.time : '',''),
       repeatOptions(repeat)
@@ -395,10 +403,12 @@ function careEditor(patientId,appointmentId = '') {
   updateCareTotal();
 }
 
-function addCareProduct() {
+function addCareProduct(productId = '') {
   const row = document.createElement('div'); row.className = 'line';
   row.innerHTML = '<label>Product<select name="care-product" required><option value="">Select a product</option>' + window.careProductOptions + '</select></label>' + input('Quantity','care-qty','number',1,'required min="1" step="1"') + button('Remove','remove-care-product');
-  $('#care-products').append(row); updateCareTotal();
+  $('#care-products').append(row);
+  if (productId) row.querySelector('[name=care-product]').value = productId;
+  updateCareTotal();
 }
 function updateCareTotal() { const service = Number($('[name=charges]')?.value || 0), extra = Number($('[name=additional]')?.value || 0); const stock = [...document.querySelectorAll('#care-products .line')].reduce((sum,row)=>{const product=state.products.find(item=>item.id===row.querySelector('[name=care-product]')?.value);return sum+(product ? product.price*Number(row.querySelector('[name=care-qty]').value||0)/100 : 0);},0); const target=$('#care-total'); if(target) target.textContent=money(Math.round((service+extra+stock)*100)); }
 
@@ -406,25 +416,72 @@ function registerMenu(label, actions) {
   return `<details class="register-menu"><summary aria-label="${escape(label)}"><span aria-hidden="true">⋮</span></summary><div class="register-menu-options">${actions}</div></details>`;
 }
 
-function stockRegister(products) {
-  if (!products.length) return `<p class="register-empty">${inventoryFilter.trim() ? 'No products match this search.' : 'Add a product or import your stock list to get started.'}</p>`;
-  return `<ul class="register-list" aria-label="Products">${products.map(product => {
-    const optional = [product.batch && 'Batch ' + product.batch, product.expiry && 'Expiry ' + product.expiry].filter(Boolean);
-    const level = product.qty === 0 ? 'out' : product.qty <= 5 ? 'low' : 'healthy';
-    const stockLabel = {out:'Out of stock',low:'Low stock',healthy:'In stock'}[level];
-    return `<li class="register-row">
-      <div class="register-product"><strong>${escape(product.name)}</strong><small>SKU ${escape(product.sku)} · ${escape(product.unit)}</small>
+const categoryNames = ['Uncategorized','Equipment','Consumable','Dressing','Orthopedic'];
+
+function inventoryResults() {
+  if (inventoryStatus === 'rentals') {
+    const rentals = (state.rentals || []).filter(r=>!r.returned &&
+      [r.name,r.serial,r.renter].some(value=>value.toLowerCase().includes(inventoryFilter.trim().toLowerCase())));
+    return panel('Active rentals',table(['Equipment','Serial','With','Due','Daily rate',''],rentals.map(r=>[
+      escape(r.name),escape(r.serial),escape(r.renter),shortDate(r.due),money(r.rate),button('Record return','rental-return',r.id)
+    ]),'No active rentals match.'));
+  }
+  return stockRegister(matchStock(state.products));
+}
+
+function inventoryRow(product) {
+  const optional = [product.batch && 'Batch ' + product.batch, product.expiry && 'Expiry ' + shortDate(product.expiry),
+    product.serial && 'Serial ' + product.serial, product.maintenance && 'Service due ' + shortDate(product.maintenance)].filter(Boolean);
+  const rental = product.assetType === 'Rental';
+  const level = product.qty === 0 ? 'out' : product.qty <= (product.reorder ?? 5) && !rental ? 'low' : 'healthy';
+  const stockLabel = rental ? (product.qty ? 'Available' : 'Unavailable') : {out:'Out of stock',low:'Low stock',healthy:'In stock'}[level];
+  const actions = (rental && product.qty ? button('Start rental','rental-start',product.id) : '') + button('Receive stock','receive',product.id) +
+    button('Edit product','product',product.id) + button('Stock receipts','receipts',product.id) +
+    (product.serial ? '' : button('Add variant','variant',product.id));
+  return `<li class="register-row" data-variant="${escape(product.variant || '')}">
+    <div class="register-product"><strong>${escape(product.name)}${product.variant ? ' · ' + escape(product.variant) : ''}</strong>
+      <small>${escape(product.category || 'Uncategorized')} · SKU ${escape(product.sku)}</small>
       ${optional.length ? '<small>' + optional.map(escape).join(' · ') + '</small>' : ''}</div>
-      <div class="register-numbers"><strong>${money(product.price)}</strong><small class="stock-${level}"><b>${product.qty}</b> · ${stockLabel.toLowerCase()}</small></div>
-      ${registerMenu('Actions for ' + product.name,button('Receive stock','receive',product.id) + button('Edit product','product',product.id))}
-    </li>`;
+    <div class="register-numbers"><strong>${product.qty} ${escape(product.unit)}</strong><small class="stock-${level}">${stockLabel}${rental ? ' · Rental' : ''}</small>
+      <small>${money(product.price)}${rental ? ' / day' : ''}</small></div>
+    ${registerMenu('Actions for ' + product.name + (product.variant ? ' ' + product.variant : ''),actions)}</li>`;
+}
+
+function stockRegister(products) {
+  if (!products.length) return `<p class="register-empty">${inventoryFilter.trim() || inventoryStatus !== 'all' ? 'No products match.' : 'Add a product or import your stock list to get started.'}</p>`;
+  const groups = new Map();
+  for (const product of products) {
+    const key = product.variant ? (product.category || '') + '|' + product.name.toLowerCase() : product.id;
+    const items = groups.get(key) || [];
+    items.push(product);
+    groups.set(key,items);
+  }
+  return `<ul class="register-list" aria-label="Products">${[...groups.values()].map(items=>{
+    if (items.length === 1) return inventoryRow(items[0]);
+    const variants = [...new Set(items.map(item=>item.variant))];
+    return `<li class="variant-group"><div class="heading"><strong>${escape(items[0].name)}</strong>
+      <label>Variant<select data-variant-picker><option value="">All variants</option>${variants.map(variant=>`<option>${escape(variant)}</option>`).join('')}</select></label></div>
+      <ul>${items.map(inventoryRow).join('')}</ul></li>`;
   }).join('')}</ul>`;
 }
 
 function matchStock(products) {
   const query = inventoryFilter.trim().toLowerCase();
-  return products.filter(product => [product.name, product.sku, product.batch].some(value => (value || '').toLowerCase().includes(query)));
+  const date = today();
+  return products.filter(product => {
+    if (inventoryStatus === 'low' && (product.assetType === 'Rental' || product.qty > (product.reorder ?? 5))) return false;
+    if (inventoryStatus === 'expiry' && (!product.qty || !product.expiry || product.expiry > offsetDay(date,30))) return false;
+    return [product.name,product.sku,product.batch,product.variant,product.category,product.serial,product.barcode]
+      .some(value => (value || '').toLowerCase().includes(query));
+  });
 }
+document.addEventListener('change',event=>{
+  const select = event.target.closest('[data-variant-picker]');
+  if (!select) return;
+  for (const row of select.closest('.variant-group').querySelectorAll('[data-variant]')) {
+    row.hidden = Boolean(select.value && row.dataset.variant !== select.value);
+  }
+});
 
 function input(label, name, type = 'text', value = '', rules = 'required') {
   return `<label>${label}<input name="${name}" type="${type}" value="${escape(value)}" ${rules}></label>`;
@@ -448,35 +505,136 @@ function openEditor(title, fields, label, handler) {
   $('#editor').showModal();
 }
 
-function productEditor(id) {
-  const p = state.products.find(item => item.id === id) || {};
-  openEditor(id ? 'Edit product' : 'Add product', grid(
-    input('Product name','name','text',p.name),
-    input('Product code / SKU','sku','text',p.sku),
-    input('Unit of sale','unit','text',p.unit || 'Box'),
-    input('Unit price (' + escape(state.settings.currency) + ')','price','number',p.price === undefined ? '' : p.price / 100,priceRules),
-    id ? '' : input('Opening quantity','qty','number',0,qtyRules),
-    input('Batch number (optional)','batch','text',p.batch,''),
-    input('Expiry date (optional)','expiry','date',p.expiry,'')
-  ), 'Save product', data => change({type:'product',product:{
-    id,name:data.get('name'),sku:data.get('sku'),unit:data.get('unit'),
-    batch:data.get('batch'),expiry:data.get('expiry'),
-    price:Math.round(Number(data.get('price')) * 100),qty:Number(data.get('qty'))
-  }}));
+function productEditor(id, variantOf = '') {
+  const p = state.products.find(item=>item.id === (id || variantOf)) || {};
+  const select = (label,name,options,value) => `<label>${label}<select name="${name}" aria-label="${label}">${options.map(option=>
+    `<option${option === value ? ' selected' : ''}>${escape(option)}</option>`).join('')}</select></label>`;
+  openEditor(id ? 'Edit product' : variantOf ? 'Add variant' : 'Add product',
+    '<fieldset><legend>Product</legend>' + grid(input('Product name','name','text',p.name),
+      select('Category','category',categoryNames,p.category || 'Uncategorized'),
+      input('Product code / SKU','sku','text',variantOf ? '' : p.sku),
+      input('Variant / size','variant','text',variantOf ? '' : p.variant,variantOf ? 'required' : ''),
+      input('Unit of measure','unit','text',p.unit || 'Box','required list="stock-units"'),
+      input('Barcode or QR value','barcode','text',variantOf ? '' : p.barcode,'')
+    ) + '<datalist id="stock-units"><option>Box</option><option>Roll</option><option>Piece</option><option>Machine</option></datalist></fieldset>' +
+    '<fieldset><legend>Stock tracking</legend>' + grid(
+      id ? '' : input('Opening quantity','qty','number',0,qtyRules),
+      input('Reorder level','reorder','number',p.reorder ?? 5,qtyRules),
+      input('Batch number','batch','text',variantOf ? '' : p.batch,''),
+      input('Expiry date','expiry','date',variantOf ? '' : p.expiry,'')
+    ) + '<div id="equipment-fields">' + grid(
+      input('Serial number','serial','text',p.serial,''),
+      select('Asset type','assetType',['Sale','Rental'],p.assetType || 'Sale'),
+      input('Maintenance due','maintenance','date',p.maintenance,'')
+    ) + '</div></fieldset><fieldset><legend>Pricing</legend>' + grid(
+      input('Cost price','cost','number',(p.cost ?? 0)/100,priceRules),
+      input('Selling price or daily rental rate','price','number',p.price == null ? '' : p.price/100,priceRules)
+    ) + '</fieldset>', 'Save product',data=>change({type:'product',product:{
+      ...Object.fromEntries(data),id,qty:Number(data.get('qty')),reorder:Number(data.get('reorder')),
+      cost:Math.round(Number(data.get('cost'))*100),price:Math.round(Number(data.get('price'))*100)
+    }}));
+  function applyCategory() {
+    const category = $('[name=category]').value;
+    const equipment = category === 'Equipment';
+    $('#equipment-fields').hidden = !equipment;
+    $('[name=serial]').required = equipment;
+    const tracksBatch = ['Consumable','Dressing'].includes(category);
+    for(const name of ['batch','expiry']) $('[name='+name+']').required = tracksBatch;
+  }
+  $('[name=category]').addEventListener('change',applyCategory);
+  applyCategory();
 }
 
 function receiveEditor(id) {
   const product = state.products.find(item => item.id === id);
-  openEditor('Receive stock', '<p><strong>' + escape(product.name) + '</strong> · ' +
-    escape(product.batch || product.sku) + ' · ' + product.qty + ' on hand</p>' +
+  if (!product) return;
+  const tracked = ['Consumable','Dressing'].includes(product.category);
+  openEditor('Receive stock', '<p><strong>' + escape(product.name) + '</strong> · ' + product.qty + ' on hand</p>' + grid(
     input('Quantity received','qty','number',1,'required min="1" max="100000000" step="1"'),
-    'Receive stock', data => change({type:'receive',id,qty:Number(data.get('qty'))}));
+    product.serial ? '' : input('Batch number','batch','text',product.batch,tracked?'required':''),
+    product.serial ? '' : input('Expiry date','expiry','date',product.expiry,tracked?'required':'')
+  ),'Receive stock', data => change({type:'receive',...Object.fromEntries(data),id,qty:Number(data.get('qty'))}));
 }
+
+function receiptsEditor(id) {
+  const product = state.products.find(item=>item.id === id);
+  openEditor('Stock receipts',table(['Date','Batch','Expiry','Quantity'],(state.receipts || []).filter(receipt=>receipt.sku === product.sku).slice().reverse().map(r=>[
+     shortDate(r.date),escape(r.batch || '—'),r.expiry ? shortDate(r.expiry) : '—',r.qty
+  ]),'No receipts logged for this SKU.'),'Done',()=>{});
+}
+
+function rentalEditor(id, returning = false) {
+  if (returning) {
+    openEditor('Record return','<p>Confirm that the machine is back in stock.</p>','Record return',()=>change({type:'rental-return',id}));
+    return;
+  }
+  openEditor('Start rental',grid(input('Patient or renter','renter'),input('Return due','due','date',today())),
+    'Start rental',data=>change({type:'rental-start',id,...Object.fromEntries(data)}));
+}
+
+function scanInventory(care) {
+  const dialog = $('#inventory-scan');
+  const control = $('#scan-code');
+  const message = $('#scan-message');
+  const video = $('#scan-video');
+  control.value = '';
+  message.textContent = '';
+  video.hidden = true;
+  dialog.showModal();
+  function selected(value) {
+    const code = value.trim().toLowerCase();
+    if (!code) return;
+    const matches = state.products.filter(p=>[p.barcode,p.sku,p.serial].some(field=>(field || '').toLowerCase() === code));
+    const match = matches.filter(p=>p.assetType !== 'Rental' && p.qty > 0 && (!p.expiry || p.expiry >= today()))
+      .sort((a,b)=>(a.expiry || '9999').localeCompare(b.expiry || '9999'))[0];
+    if (!matches.length || (care && !match)) {
+      message.textContent = care ? 'No sellable stock matches that code.' : 'No product matches that code.';
+      return;
+    }
+    dialog.close();
+    if (care) addCareProduct(match.id);
+    else {inventoryStatus = 'all'; inventoryFilter = value.trim(); render();}
+  }
+  $('#scan-form').onsubmit = event=>{event.preventDefault();selected(control.value);};
+  $('#scan-camera').onclick = async()=>{
+    if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+      message.textContent = 'Camera scanning is unavailable in this browser. Enter the code below.'; return;
+    }
+    const startButton = $('#scan-camera');
+    startButton.disabled = true;
+    let stream;
+    try {
+      const detector = new BarcodeDetector();
+      stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+      if (!dialog.open) return;
+      scanStream = stream;
+      video.srcObject = stream; video.hidden = false; await video.play();
+      while (dialog.open && scanStream === stream) {
+        const codes = await detector.detect(video);
+        if (codes[0]?.rawValue) {selected(codes[0].rawValue); break;}
+        await new Promise(resolve=>setTimeout(resolve,180));
+      }
+    } catch {
+      if (dialog.open) message.textContent = 'Camera unavailable. Enter the code below.';
+    } finally {
+      stream?.getTracks().forEach(track=>track.stop());
+      if (scanStream === stream) scanStream = undefined;
+      startButton.disabled = false;
+      video.hidden = true;
+    }
+  };
+}
+$('#scan-close').addEventListener('click',()=>$('#inventory-scan').close());
+$('#inventory-scan').addEventListener('close',()=>{
+  scanStream?.getTracks().forEach(track=>track.stop());
+  scanStream = undefined;
+  $('#scan-video').srcObject = null;
+});
 
 function addLine() {
   const groups = new Map();
-  for (const p of state.products) {
-    const key = JSON.stringify([p.sku.toLowerCase(),p.unit.toLowerCase()]);
+  for (const p of state.products.filter(item=>item.assetType !== 'Rental')) {
+    const key = JSON.stringify([p.sku.toLowerCase(),p.unit.toLowerCase(),p.serial || '']);
     const group = groups.get(key) || {product:p,qty:0};
     if (!p.expiry || p.expiry >= today()) group.qty += p.qty;
     groups.set(key,group);
@@ -575,7 +733,7 @@ async function printDocument(id) {
     <div class="invoice-billed"><small>Billed to</small><strong>${escape(d.customer)}</strong><div>${escape(d.address)}</div></div>` +
     table(['Description','SKU / Batch','Qty','Rate','Amount'], d.lines.map(line => [
       '<strong>' + escape(line.name) + '</strong><small class="row-note">' + escape(line.unit) + '</small>',
-      escape(line.sku) + (line.batch ? ' / ' + escape(line.batch) : ''),line.qty,
+      escape(line.sku) + (line.batch || line.serial ? ' / ' + escape(line.batch || line.serial) : ''),line.qty,
       money(line.price,d.currency),money(line.qty * line.price,d.currency)
     ]),'') + `<dl class="invoice-totals"><dt>${title} total</dt><dd>${money(total(d),d.currency)}</dd>
     ${isQuote ? '' : '<dt>Amount received</dt><dd>' + money(receivedTotal(d),d.currency) + '</dd><dt>Balance due</dt><dd>' + money(balance(d),d.currency) + '</dd>'}</dl>` +
@@ -758,6 +916,12 @@ document.addEventListener('click', event => {
     'add-care-product': addCareProduct,
     'remove-care-product': () => { target.closest('.line').remove(); updateCareTotal(); },
     product: () => productEditor(id),
+    variant: () => productEditor('',id),
+    receipts: () => receiptsEditor(id),
+    'rental-start': () => rentalEditor(id),
+    'rental-return': () => rentalEditor(id,true),
+    'scan-stock': () => scanInventory(false),
+    'scan-care': () => scanInventory(true),
     receive: () => receiveEditor(id),
     import: importEditor,
     quote: () => documentEditor(true),
@@ -802,7 +966,7 @@ document.addEventListener('click', event => {
       render('chart');
       $('[data-action=range][data-id="' + id + '"]').focus();
     },
-    'inspect-stock': () => { inventoryFilter = id; page = 'Inventory'; render('page'); $('#inventory-search').focus(); },
+    'inspect-stock': () => { inventoryFilter = id; inventoryStatus = 'all'; page = 'Inventory'; render('page'); $('#inventory-search').focus(); },
     invoices: () => { page = 'Invoices'; render('page'); $('#title').focus(); },
     'add-line': addLine,
     'remove-line': () => { target.closest('.line').remove(); updateTotal(); }

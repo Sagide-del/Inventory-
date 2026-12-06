@@ -9,14 +9,16 @@ const text = (value, label, optional = false) => {
   if ((!result && !optional) || result.length > 240) fail('Check ' + label + '.');
   return result;
 };
-const key = (sku,batch) => JSON.stringify([sku.toLowerCase(),batch.toLowerCase()]);
+const key = ({sku,batch,serial}) => JSON.stringify([sku.toLowerCase(),(batch || '').toLowerCase(),(serial || '').toLowerCase()]);
+const categories = ['Uncategorized','Equipment','Consumable','Dressing','Orthopedic'];
+
 const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 
 function saveProducts(state, records, idFactory, importing) {
   if (!Array.isArray(records) || records.length < 1 || records.length > 1000) fail('Add between 1 and 1,000 inventory rows.');
   const products = state.products.slice();
-  const keys = new Set(products.map(p => key(p.sku,p.batch)));
+  const keys = new Set(products.map(key));
   records.forEach((record,index) => {
     try {
       const {id,price,qty} = record;
@@ -25,19 +27,39 @@ function saveProducts(state, records, idFactory, importing) {
       const expiry = text(record.expiry,'expiry',true);
       const name = text(record.name,'name');
       const unit = text(record.unit,'unit');
+      const category = text(record.category,'category',true) || 'Uncategorized';
+      if (!categories.includes(category)) fail('Choose a valid category.');
+      const variant = text(record.variant,'variant',true);
+      const barcode = text(record.barcode,'barcode',true);
+      const cost = record.cost ?? 0;
+      const reorder = record.reorder ?? 5;
+      const equipment = category === 'Equipment';
+      const assetType = equipment ? record.assetType || 'Sale' : 'Sale';
+      const serial = equipment ? text(record.serial,'serial number') : '';
+      const maintenance = equipment ? text(record.maintenance,'maintenance date',true) : '';
+      if (maintenance && !validDate(maintenance)) fail('Check the maintenance date.');
+      if (!['Sale','Rental'].includes(assetType) || !integer(cost,10000000000) || !integer(reorder)) fail('Check cost, reorder level and asset type.');
+      if (['Consumable','Dressing'].includes(category) && (!batch || !expiry)) fail('Batch number and expiry are required for consumables and dressings.');
+      if (serial && products.some(p=>p.id !== id && p.serial?.toLowerCase() === serial.toLowerCase())) fail('This serial number is already registered.');
       if (!integer(price,10000000000) || !integer(qty)) fail('Enter a valid price and whole quantity.');
       if (expiry && !validDate(expiry)) fail('Use YYYY-MM-DD for expiry.');
       if (importing && id) fail('Imported rows must be new batches or products.');
       const position = id ? products.findIndex(product => product.id === id) : -1;
       if (id && position < 0) fail('Product no longer exists.');
       const previous = products[position];
-      if (previous) keys.delete(key(previous.sku,previous.batch));
-      const inventoryKey = key(sku,batch);
+      if (previous) keys.delete(key(previous));
+      const inventoryKey = key({sku,batch,serial});
       if (keys.has(inventoryKey)) fail('That SKU and batch already exist. Use Receive stock to add units.');
       keys.add(inventoryKey);
       const count = (previous?.qty || 0) + qty;
       if (!integer(count)) fail('Stock quantity is too high.');
-      const product = {id:id || idFactory(),sku,batch,expiry,name,unit,price,qty:count};
+      if (equipment && count > 1) fail('Add one record per equipment serial number.');
+      if (previous && (state.rentals || []).some(r=>r.productId === id && !r.returned) &&
+          (serial !== previous.serial || assetType !== 'Rental')) fail('Return this rental before changing its serial number or asset type.');
+      if (products.some(p=>p.id !== id && p.sku.toLowerCase() === sku.toLowerCase() &&
+          (p.variant || '').toLowerCase() !== variant.toLowerCase())) fail('Use a distinct SKU for each variant.');
+      const product = {id:id || idFactory(),sku,batch,expiry,name,unit,price,qty:count,
+        category,variant,barcode,cost,reorder,assetType,serial,maintenance};
       if (previous) products[position] = product;
       else products.push(product);
     } catch (error) {
@@ -53,12 +75,12 @@ function recordSale(state, document, date, quoteId) {
   const lines = [];
   for (const line of document.lines) {
     const candidates = products.filter(p => p.sku.toLowerCase() === line.sku.toLowerCase() &&
-      p.unit.toLowerCase() === line.unit.toLowerCase() && p.qty > 0 && (!p.expiry || p.expiry >= date));
+      p.unit.toLowerCase() === line.unit.toLowerCase() && p.assetType !== 'Rental' && (!line.serial || p.serial === line.serial) && p.qty > 0 && (!p.expiry || p.expiry >= date));
     candidates.sort((a,b) => (a.expiry || '9999').localeCompare(b.expiry || '9999'));
     let remaining = line.qty;
     for (const batch of candidates) {
       const qty = Math.min(remaining,batch.qty);
-      lines.push({...line,product:batch.id,batch:batch.batch,qty});
+      lines.push({...line,product:batch.id,batch:batch.batch,serial:batch.serial || '',qty});
       batch.qty -= qty;
       remaining -= qty;
       if (!remaining) break;
@@ -76,9 +98,33 @@ export function mutate(state,action,date,idFactory) {
     case 'import': return saveProducts(state,action.products,idFactory,true);
     case 'receive': {
       if (!integer(action.qty) || !action.qty) fail('Enter a whole quantity greater than zero.');
-      const product = state.products.find(p => p.id === action.id);
-      if (!product || !integer(product.qty + action.qty)) fail('Could not receive stock for this product.');
-      return {...state,products:state.products.map(p => p === product ? {...p,qty:p.qty + action.qty} : p)};
+      const source = state.products.find(p => p.id === action.id);
+      if (!source) fail('Could not find this product.');
+      if (source.assetType === 'Rental' && (state.rentals || []).some(r=>r.productId === source.id && !r.returned)) fail('Return this rental before receiving it again.');
+      const batch = text(action.batch ?? source.batch,'batch',true);
+      const expiry = text(action.expiry ?? source.expiry,'expiry',true);
+      const sameSku = p=>p.sku.toLowerCase() === source.sku.toLowerCase() && (p.batch || '').toLowerCase() === batch.toLowerCase();
+      const existing = source.serial ? source : state.products.find(sameSku);
+      if (source.serial && batch !== source.batch) fail('Add new equipment by its own serial number.');
+      if (existing?.expiry && existing.expiry !== expiry) fail('This batch is already recorded with a different expiry date.');
+      const next = saveProducts(state,[{...source,...existing,id:existing?.id,batch,expiry,qty:action.qty}],idFactory,false);
+      const received = existing ? next.products.find(p=>p.id === existing.id) : next.products.at(-1);
+      const receipt = {id:idFactory(),productId:received.id,sku:received.sku,batch,expiry,date,qty:action.qty};
+      return {...next,receipts:[...(state.receipts || []),receipt]};
+    }
+    case 'rental-start': {
+      const p = state.products.find(product=>product.id === action.id);
+      if (!p || p.assetType !== 'Rental' || !p.serial || p.qty !== 1) fail('Choose an available rental asset.');
+      const due = text(action.due,'return date');
+      if (!validDate(due) || due < date) fail('Choose a return date on or after today.');
+      const rental = {id:idFactory(),productId:p.id,name:p.name,serial:p.serial,renter:text(action.renter,'renter'),date,due,rate:p.price,returned:''};
+      return {...state,rentals:[...(state.rentals || []),rental],products:state.products.map(product=>product.id === p.id ? {...p,qty:0} : product)};
+    }
+    case 'rental-return': {
+      const rental = (state.rentals || []).find(r=>r.id === action.id && !r.returned);
+      if (!rental) fail('This rental is already returned or does not exist.');
+      return {...state,rentals:state.rentals.map(r=>r.id === rental.id ? {...r,returned:date} : r),
+        products:state.products.map(p=>p.id === rental.productId ? {...p,qty:1} : p)};
     }
     case 'quote':
     case 'sale': {
@@ -86,8 +132,8 @@ export function mutate(state,action,date,idFactory) {
       if (!Array.isArray(action.lines) || !action.lines.length || action.lines.length > 100) fail('Add between 1 and 100 lines.');
       const lines = action.lines.map(line => {
         const p = state.products.find(p => p.id === line.product);
-        if (!p || !integer(line.qty,1000000) || !line.qty || !integer(line.price,10000000000)) fail('Check the product, quantity and price on each line.');
-        return {product:p.id,name:p.name,sku:p.sku,unit:p.unit,batch:'',qty:line.qty,price:line.price};
+        if (!p || p.assetType === 'Rental' || !integer(line.qty,1000000) || !line.qty || !integer(line.price,10000000000)) fail('Check the product, quantity and price on each line.');
+        return {product:p.id,name:p.variant ? p.name + ' · ' + p.variant : p.name,sku:p.sku,unit:p.unit,batch:'',serial:p.serial || '',qty:line.qty,price:line.price};
       });
       if (!Number.isSafeInteger(lines.reduce((sum,line) => sum + line.qty * line.price,0))) fail('Document total is too high.');
       const doc = {...state.settings,customer:text(action.customer,'customer'),address:text(action.address,'address',true),lines};

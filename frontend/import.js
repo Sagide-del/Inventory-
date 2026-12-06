@@ -30,21 +30,27 @@ function previewInventory(source) {
   const keys = (headers || []).map(item => item.toLowerCase());
   if (!required.every(item => keys.includes(item))) throw Error('Use the template columns: ' + required.join(', ') + '.');
   if (new Set(keys).size !== keys.length || rows.length < 1 || rows.length > 1000) throw Error('Use unique headers and 1 to 1,000 data rows.');
-  const key = (sku,batch) => JSON.stringify([sku.toLowerCase(),batch.toLowerCase()]);
-  const seen = new Set(state.products.map(p => key(p.sku,p.batch)));
+  const key = (sku,batch,serial = '') => JSON.stringify([sku.toLowerCase(),batch.toLowerCase(),serial.toLowerCase()]);
+  const seen = new Set(state.products.map(p => key(p.sku,p.batch,p.serial)));
   return rows.map((row,index) => {
     const value = name => row[keys.indexOf(name)] || '';
     const sku = value('sku'), batch = value('batch'), expiry = value('expiry');
     const rawPrice = value('price'), rawQuantity = value('quantity');
+    const category = categoryNames.find(item=>item.toLowerCase() === value('category').toLowerCase()) || value('category') || 'Uncategorized';
     const product = {name:value('name'),sku,batch,expiry,unit:value('unit'),
-      price:Math.round(Number(rawPrice)*100),qty:Number(rawQuantity)};
-    const recordKey = key(sku,batch);
+      price:Math.round(Number(rawPrice)*100),qty:Number(rawQuantity),category,variant:value('variant'),
+      barcode:value('barcode'),serial:value('serial'),assetType:value('asset_type') || 'Sale',maintenance:value('maintenance'),
+      cost:Math.round(Number(value('cost'))*100),reorder:value('reorder') === '' ? 5 : Number(value('reorder'))};
+    const recordKey = key(sku,batch,product.serial);
     let issue = '';
     if (row.length !== keys.length) issue = 'Column count differs from the header.';
     else if (!sku || !product.name || !product.unit) issue = 'Name, SKU and unit are required.';
     else if (!/^\d+(\.\d{1,2})?$/.test(rawPrice) || Number(rawPrice) > 100000000 || !/^\d+$/.test(rawQuantity) || product.qty > 100000000) issue = 'Check price and whole quantity.';
     else if (expiry && (!/^\d{4}-\d{2}-\d{2}$/.test(expiry) || !Number.isFinite(Date.parse(expiry)) || new Date(expiry).toISOString().slice(0,10) !== expiry)) issue = 'Use a valid expiry date in YYYY-MM-DD.';
-    else if (seen.has(recordKey)) issue = 'Duplicate SKU and batch.';
+    else if (!categoryNames.includes(category)) issue = 'Unknown category.';
+    else if (['Consumable','Dressing'].includes(category) && (!batch || !expiry)) issue = 'Batch and expiry are required.';
+    else if (category === 'Equipment' && (!product.serial || product.qty > 1)) issue = 'Enter one unit per equipment serial number.';
+    else if (seen.has(recordKey)) issue = 'Duplicate SKU, batch or serial combination.';
     seen.add(recordKey);
     return {row:index+2,product,issue};
   });

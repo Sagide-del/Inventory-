@@ -1,2 +1,2 @@
-name,sku,unit,price,quantity,batch,expiry
-Exam gloves,GLV-M,Box,450.00,24,LOT-A,2028-06-30
+name,sku,unit,price,quantity,batch,expiry,category,variant,cost,reorder,serial,asset_type,maintenance,barcode
+Example dressing,EX-DRESS,Box,450.00,24,LOT-A,2028-06-30,Dressing,Small,350.00,5,,,,

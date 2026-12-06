@@ -62,7 +62,8 @@ function dashboard({products, sales, low, missedCare, recentInvoices}) {
   const workRows = attention.sort((a,b) => (a.expiry || '9999').localeCompare(b.expiry || '9999')).map(p => [
     '<strong>' + escape(p.name) + '</strong><small class="row-note">' + escape(p.sku) + (p.batch ? ' · ' + escape(p.batch) : '') + '</small>',
     p.qty + ' ' + escape(p.unit),
-    expiring.includes(p) ? badge(p.expiry < date ? 'Expired' : 'Expiring soon',true) + ' ' + escape(p.expiry) : badge('Low stock',true),
+    expiring.includes(p) ? badge(p.expiry < date ? 'Expired' : p.expiry === date ? 'Expires today' :
+      'Expires in ' + Math.round((Date.parse(p.expiry) - Date.parse(date))/86400000) + ' days',true) + ' ' + escape(p.expiry) : badge('Low stock',true),
     button('Review','inspect-stock',p.sku)
   ]);
   const attentionMessage = attention.length
