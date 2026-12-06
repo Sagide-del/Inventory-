@@ -41,10 +41,7 @@ const receivedTotal = doc => doc.paid && !doc.payments?.length ? total(doc) :
   (doc.payments || []).reduce((sum,payment) => sum + payment.amount,0);
 const balance = doc => total(doc) - receivedTotal(doc);
 const paymentStatus = doc => doc.paid ? 'Paid' : receivedTotal(doc) ? 'Part paid' : 'Unpaid';
-const stockfolioMark = `<svg class="invoice-logo-mark" aria-hidden="true" viewBox="0 0 30 28">
-  <path fill="none" stroke="#252320" stroke-width="1.25" d="M3 15v11m2-12v11m2-12v12m3-15v14m2-15v14m2-15v14m3-17v16m2-17v17"/>
-  <path fill="#ae6246" d="m22 4 6-3v22l-6 3z"/>
-</svg>`;
+const medistraMark = '<img class="invoice-logo-mark" src="/medistra-logo.png" alt="">';
 const paymentModes = ['M-Pesa','Bank transfer','Cash','Card','Other'];
 const money = (cents, currency = state.settings.currency) =>
   new Intl.NumberFormat('en', {style:'currency', currency, currencyDisplay:'code', minimumFractionDigits:2, maximumFractionDigits:2}).format(cents / 100);
@@ -66,12 +63,12 @@ async function api(path, options) {
   const content = response.headers.get('content-type') || '';
   if (!content.includes('application/json')) {
     if (response.status === 401 || response.status === 403 || response.redirected) {
-      throw Error('Sign in to ChatGPT in this browser, then reopen the Stockfolio preview.');
+      throw Error('Sign in to ChatGPT in this browser, then reopen the Medistra Therapeutics preview.');
     }
-    throw Error('The Stockfolio server could not respond. Reload the page to try again.');
+    throw Error('The Medistra Therapeutics server could not respond. Reload the page to try again.');
   }
   const result = await response.json();
-  if (!response.ok) throw Error(result.error || 'Could not connect to Stockfolio.');
+  if (!response.ok) throw Error(result.error || 'Could not connect to Medistra Therapeutics.');
   return result;
 }
 
@@ -131,7 +128,7 @@ function render(motion) {
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
       button('Download','download-file',file.id)
     ]),'Upload supplier documents, receipts, or stock spreadsheets.')),
-    Settings: panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Stockfolio</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Billing address</dt><dd>${escape(state.settings.businessAddress || 'Awaiting official address')}</dd><dt>Business email</dt><dd>${escape(state.settings.businessEmail || '—')}</dd><dt>Business phone</dt><dd>${escape(state.settings.businessPhone || '—')}</dd><dt>Company logo</dt><dd>${state.settings.businessLogoId ? 'Configured' : 'Awaiting official logo'}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Invoice preferences','settings')) +
+    Settings: panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Medistra Therapeutics</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Billing address</dt><dd>${escape(state.settings.businessAddress || 'Awaiting official address')}</dd><dt>Business email</dt><dd>${escape(state.settings.businessEmail || '—')}</dd><dt>Business phone</dt><dd>${escape(state.settings.businessPhone || '—')}</dd><dt>Company logo</dt><dd>${state.settings.businessLogoId ? 'Configured' : 'Awaiting official logo'}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Invoice preferences','settings')) +
       panel('Payments & tax', `<dl class="setting-status"><dt>M-Pesa</dt><dd>${state.settings.billing?.mpesaType ? escape(state.settings.billing.mpesaType) : 'Not configured'}</dd>
       <dt>Bank transfer</dt><dd>${state.settings.billing?.bankName ? escape(state.settings.billing.bankName) : 'Not configured'}</dd>
       <dt>KRA PIN</dt><dd>${state.settings.billing?.kraPin ? 'Configured' : 'Not configured'}</dd></dl>` +
@@ -435,14 +432,14 @@ async function printDocument(id) {
   const billing = d.billing || state.settings.billing || {};
   const isQuote = id.startsWith('Q-');
   const title = isQuote ? 'Quotation' : 'Invoice';
-  const defaults = !d.business || ['Medstock','Stockfolio',state.settings.business].includes(d.business) ? state.settings : {};
+  const defaults = !d.business || ['Medstock','Stockfolio','Medistra Therapeutics',state.settings.business].includes(d.business) ? state.settings : {};
   const issuer = defaults.business || d.business;
   const contact = ['businessAddress','businessEmail','businessPhone'].map(field=>d[field] || defaults[field]).filter(Boolean).map(escape).join('<br>');
   const payments = d.payments || [];
   const printButton = $('#preview-print');
   const logoId = d.businessLogoId || defaults.businessLogoId;
   printButton.disabled = !isQuote || Boolean(logoId);
-  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="company-logo-slot"></div><div class="brand invoice-brand">${stockfolioMark} Stockfolio</div><small class="invoice-identity-label">Issued by</small><strong class="invoice-issuer">${escape(issuer)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
+  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="company-logo-slot"></div><div class="brand invoice-brand">${medistraMark} Medistra Therapeutics</div><small class="invoice-identity-label">Issued by</small><strong class="invoice-issuer">${escape(issuer)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
     <div><h1>${title}</h1><strong class="invoice-number">${escape(id)}</strong></div></div>
     <div class="invoice-meta"><div><small>Bill to</small><strong>${escape(d.customer)}</strong><div>${escape(d.address)}</div></div>
     <div><small>Issued</small><strong>${shortDate(d.date)}</strong>${d.quote ? '<div>Quote ' + escape(d.quote) + '</div>' : ''}${d.etimsReference ? '<div>eTIMS reference ' + escape(d.etimsReference) + '</div>' : ''}</div>
@@ -548,7 +545,7 @@ function billingEditor() {
       input('Branch (optional)','bankBranch','text',b.bankBranch,'')
     ) + '</fieldset><fieldset><legend>KRA eTIMS</legend>' + grid(
       input('Business KRA PIN (optional)','kraPin','text',b.kraPin,'maxlength="11"')
-    ) + '<p class="empty">Issue the tax invoice in eTIMS, then record its reference on the corresponding Stockfolio invoice.</p></fieldset>',
+    ) + '<p class="empty">Issue the tax invoice in eTIMS, then record its reference on the corresponding Medistra Therapeutics invoice.</p></fieldset>',
     'Save payments & tax', data => change({type:'settings',...s,...Object.fromEntries(data)}));
 }
 
@@ -696,7 +693,7 @@ $('#login-form').addEventListener('submit',async event=>{
     }
     if (!session.signedIn) {
       setTabToken('');
-      throw Error('Stockfolio could not start a session. Reload this page and try again.');
+      throw Error('Medistra Therapeutics could not start a session. Reload this page and try again.');
     }
     form.reset();
     await loadWorkspace();
@@ -751,7 +748,7 @@ api('/api/session').then(session=>{
   const status = new URLSearchParams(window.location.search).get('google_signin');
   if (status) {
     $('#login-error').textContent = status === 'denied'
-      ? 'This Google account does not have access to this Stockfolio workspace.'
+      ? 'This Google account does not have access to this Medistra Therapeutics workspace.'
       : 'Google sign-in could not finish. Please try again.';
     history.replaceState(null,'',window.location.pathname);
   }
@@ -762,5 +759,5 @@ api('/api/session').then(session=>{
 });
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(error=>console.warn('Stockfolio install support could not start.',error));
+  navigator.serviceWorker.register('/sw.js').catch(error=>console.warn('Medistra Therapeutics install support could not start.',error));
 }

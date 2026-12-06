@@ -20,7 +20,7 @@ const invoiceKey = db.prepare('SELECT key FROM invoice_signing WHERE id=1').get(
 const findInvoice = id => JSON.parse(get.get().state).sales.find(invoice => invoice.id === id);
 function businessLetterhead(invoice) {
   const settings = JSON.parse(get.get().state).settings;
-  if (invoice.business && !['Medstock','Stockfolio',settings.business].includes(invoice.business)) return invoice;
+  if (invoice.business && !['Medstock','Stockfolio','Medistra Therapeutics',settings.business].includes(invoice.business)) return invoice;
   return {...invoice,business:settings.business,
     businessAddress:invoice.businessAddress || settings.businessAddress,
     businessEmail:invoice.businessEmail || settings.businessEmail,
@@ -43,13 +43,13 @@ function verificationPage(invoice) {
     const fields = [['Invoice number',invoice.id],['Issuing business',issuer.business],
       ['Business address',issuer.businessAddress],['Business email',issuer.businessEmail],['Business phone',issuer.businessPhone],['Date issued',invoice.date],
       ['Invoice total',formatted],['eTIMS reference',invoice.etimsReference]].filter(([,value])=>value);
-    result = '<h1>Invoice verified</h1><p>This invoice number and the details below match the Stockfolio record.</p><dl>' +
+    result = '<h1>Invoice verified</h1><p>This invoice number and the details below match the Medistra Therapeutics record.</p><dl>' +
       fields.map(([label,value])=>'<dt>' + label + '</dt><dd>' + htmlText(value) + '</dd>').join('') +
       '</dl><p>Confirm payment instructions with the issuing business before sending money.</p>';
   }
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>Invoice verification | Stockfolio</title><style>body{margin:0;background:#f4efe9;color:#28241f;font:1rem system-ui,sans-serif;padding:20px}main{max-width:530px;margin:8vh auto;padding:26px;background:#fffefa;border:1px solid #e7ded3;border-radius:18px}strong{color:#80382b;font-family:Georgia,serif;font-size:1.3rem}h1{font-size:1.75rem}p{line-height:1.5}dl{display:grid;gap:10px;grid-template-columns:1fr 1fr;border-block:1px solid #e7ded3;padding:15px 0}dt{color:#61564b}dd{margin:0;text-align:right;font-weight:700;overflow-wrap:anywhere}</style>' +
-    '<main><strong>Stockfolio</strong>' + result + '</main></html>';
+    '<title>Invoice verification | Medistra Therapeutics</title><style>body{margin:0;background:#f4efe9;color:#28241f;font:1rem system-ui,sans-serif;padding:20px}main{max-width:530px;margin:8vh auto;padding:26px;background:#fffefa;border:1px solid #e7ded3;border-radius:18px}strong{color:#80382b;font-family:Georgia,serif;font-size:1.3rem}h1{font-size:1.75rem}p{line-height:1.5}dl{display:grid;gap:10px;grid-template-columns:1fr 1fr;border-block:1px solid #e7ded3;padding:15px 0}dt{color:#61564b}dd{margin:0;text-align:right;font-weight:700;overflow-wrap:anywhere}</style>' +
+    '<main><strong>Medistra Therapeutics</strong>' + result + '</main></html>';
 }
 
 const password = process.env.MEDSTOCK_PASSWORD;
@@ -142,6 +142,7 @@ const assets = new Map([
   ['/icon-180.png',['icon-180.png','image/png']],
   ['/icon-192.png',['icon-192.png','image/png']],
   ['/icon-512.png',['icon-512.png','image/png']],
+  ['/medistra-logo.png',['medistra-logo.png','image/png']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript']],
   ['/vendor/qrcode-generator.js',['vendor/qrcode-generator.js','text/javascript']],
   ['/dashboard.js',['dashboard.js','text/javascript']], ['/import.js',['import.js','text/javascript']],
@@ -292,5 +293,5 @@ const server = createServer(async (req,res) => {
 });
 
 server.listen(Number(process.env.PORT || 8080),host,() => {
-  console.log('Stockfolio listening on port ' + server.address().port);
+  console.log('Medistra Therapeutics listening on port ' + server.address().port);
 });

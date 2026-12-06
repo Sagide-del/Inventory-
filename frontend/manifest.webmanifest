@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Stockfolio",
-  "short_name": "Stockfolio",
+  "name": "Medistra Therapeutics",
+  "short_name": "Medistra",
   "description": "Inventory, quotes and invoices",
   "start_url": "/",
   "scope": "/",

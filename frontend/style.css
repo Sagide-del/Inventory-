@@ -184,6 +184,7 @@ tbody tr:hover{background:#fcfaf7}
 
 .appbar .brand,.login-brand .brand{font-family:Georgia,'Times New Roman',serif;font-weight:700;letter-spacing:-.06em}
 .brand .folio-mark,.appbar .brand .folio-mark{display:flex;align-items:end;justify-content:center;gap:2px;background:transparent;border-radius:0;width:26px;height:23px;padding-bottom:3px;color:inherit}
+.brand-logo{width:30px;height:30px;flex:none;object-fit:contain}
 .folio-mark i{width:5px;border-radius:1px;background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 2px);transform:skewY(-20deg)}
 .folio-mark i:nth-child(1){height:12px}
 .folio-mark i:nth-child(2){height:17px}
@@ -476,7 +477,7 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
 .invoice-verification a{color:#80382b;font-size:.8rem}
 @media print{.invoice-verification{background:white}}
 
-.invoice-logo-mark{width:30px;height:28px;flex:none;display:block}
+.invoice-logo-mark{width:30px;height:30px;flex:none;display:block;object-fit:contain}
 .invoice-verification:has(.invoice-qr){display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:12px}
 .invoice-qr{display:block;width:120px;height:120px}
 .invoice-qr img{display:block;width:100%;height:100%}
