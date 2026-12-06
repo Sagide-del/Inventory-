@@ -41,7 +41,7 @@ const receivedTotal = doc => doc.paid && !doc.payments?.length ? total(doc) :
   (doc.payments || []).reduce((sum,payment) => sum + payment.amount,0);
 const balance = doc => total(doc) - receivedTotal(doc);
 const paymentStatus = doc => doc.paid ? 'Paid' : receivedTotal(doc) ? 'Part paid' : 'Unpaid';
-const medistraMark = '<img class="invoice-logo-mark" src="/medistra-logo.png" alt="">';
+const medistraMark = '<img class="invoice-logo-mark" src="/medistra-logo-flat.png" alt="">';
 const paymentModes = ['M-Pesa','Bank transfer','Cash','Card','Other'];
 const money = (cents, currency = state.settings.currency) =>
   new Intl.NumberFormat('en', {style:'currency', currency, currencyDisplay:'code', minimumFractionDigits:2, maximumFractionDigits:2}).format(cents / 100);
@@ -101,7 +101,8 @@ function render(motion) {
     Quotations: button('New quotation', 'quote', '', true),
     Sales: button('Record sale', 'sale', '', true),
     Invoices: '',
-    'Home-based Care': button('Add care visit','care-edit','',true),
+    'Home Care': button('Log new visit','care-edit','',true),
+    More: '',
     Files: button('Upload file','upload','',true),
     Settings: ''
   };
@@ -109,6 +110,8 @@ function render(motion) {
   const products = state.products;
   const sales = [...state.sales].reverse();
   const low = products.filter(p => p.qty <= 5);
+  const expiryAlerts = products.filter(p=>p.qty > 0 && p.expiry && p.expiry <= offsetDay(today(),30)).length;
+  document.querySelector('[data-page="Inventory"]')?.classList.toggle('stock-alert',expiryAlerts > 0);
   const views = {
     Overview: dashboard({products, sales, low, recentInvoices:(docs,empty)=>recordRows('Invoices',docs,empty,true)}),
     Inventory: `<section class="register" aria-label="Product register">
@@ -121,9 +124,10 @@ function render(motion) {
     Quotations: recordRegister('Quotations'),
     Sales: recordRegister('Sales'),
     Invoices: recordRegister('Invoices'),
-    'Home-based Care': `<section class="record-register" aria-label="Care visits"><div class="record-tools">
-      <label class="register-search"><span class="visually-hidden">Search care visits</span><input id="care-search" type="search" placeholder="Search patient or service" value="${escape(careSearch)}"></label></div>
+    'Home Care': `<section class="record-register" aria-label="Care visits"><div class="record-tools">
+      <label class="register-search"><span class="visually-hidden">Search care visits</span><input id="care-search" type="search" placeholder="Search patient, phone or service" value="${escape(careSearch)}"></label></div>
       <div id="care-results">${careRows()}</div></section>`,
+    More: `<section class="panel"><h2>More</h2><p class="empty">Documents, invoices and workspace settings.</p><div class="more-actions">${button('Quotations','go-page','Quotations')}${button('Invoices','go-page','Invoices')}${button('Files','go-page','Files')}${button('Settings','go-page','Settings')}</div></section>`,
     Files: panel('Business files', table(['File','Size','Added',''],files.map(file => [
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
       button('Download','download-file',file.id)
@@ -209,7 +213,7 @@ function filteredRecordRows(kind) {
   };
   const [message,action,label] = firstActions[kind];
   const filtered = search || status !== 'All';
-  const empty = `<div class="record-empty">${document.querySelector(`.workspace-nav [data-page="${kind}"] svg`).outerHTML}
+  const empty = `<div class="record-empty">${document.querySelector(`.workspace-nav [data-page="${kind}"] svg`)?.outerHTML || ''}
     <p>${filtered ? 'No records match this search or filter.' : message}</p>
     ${filtered ? button('Clear filters','record-clear') : button(label,action,'',true)}</div>`;
   return recordRows(kind,results,empty);
@@ -242,34 +246,46 @@ function showRecord(id, kind) {
 
 function careRows() {
   const query = careSearch.trim().toLowerCase();
-  const matches = careVisits.filter(visit=>[visit.patient,visit.service].some(value=>value.toLowerCase().includes(query)));
+  const matches = careVisits.filter(visit=>[visit.patient,visit.phone,visit.service,visit.diagnosis].some(value=>String(value || '').toLowerCase().includes(query)));
   if (!matches.length) return `<div class="record-empty"><p>${query ? 'No care visits match this search.' : 'No care visits recorded yet.'}</p>
     ${query ? '' : button('Add your first visit','care-edit','',true)}</div>`;
   return `<ul class="record-list" aria-label="Care visits">${matches.map(visit=>`<li>
     <button type="button" class="record-row" data-action="care-edit" data-id="${escape(visit.id)}">
-      <span class="record-primary"><strong>${escape(visit.patient)}</strong><small>${escape(visit.service)} · ${shortDate(visit.date)}</small></span>
-      <span class="record-value"><strong>${money(visit.charges,visit.currency)}</strong></span>
+      <span class="record-primary"><strong>${escape(visit.patient)}</strong><small>${escape(visit.service)} · ${shortDate(visit.date)}${visit.phone ? ' · ' + escape(visit.phone) : ''}</small></span>
+      <span class="record-value"><strong>${money(visit.charges + visit.additional,visit.currency)}</strong><small>${escape(visit.invoice_id || '')}</small></span>
       <span class="record-chevron" aria-hidden="true">›</span>
     </button></li>`).join('')}</ul>`;
 }
 
 function careEditor(id) {
-  const visit = careVisits.find(item=>item.id === id) || {};
-  const currency = visit.currency || state.settings.currency;
-  openEditor(id ? 'Care visit' : 'Add care visit',grid(
-    input('Patient name','patient','text',visit.patient,'required maxlength="160"'),
-    input('Age in years','age','number',visit.age,'required min="0" max="130" step="1"'),
-    '<label>Gender<select name="gender" aria-label="Gender">' + ['Not specified','Female','Male','Other'].map(option=>
-      '<option' + (visit.gender === option ? ' selected' : '') + '>' + option + '</option>').join('') + '</select></label>',
-    input('Service','service','text',visit.service,'required maxlength="240"'),
-    input('Charges (' + escape(currency) + ')','charges','number',visit.charges == null ? '' : visit.charges/100,'required min="0" max="100000000" step="0.01"')
-  ) + '<label>Additional notes<textarea name="notes" rows="4" maxlength="2000">' + escape(visit.notes) + '</textarea></label>',
-  id ? 'Save changes' : 'Save visit',async data=>{
-    careVisits = await api('/api/care',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({...Object.fromEntries(data),id,age:Number(data.get('age')),charges:Math.round(Number(data.get('charges'))*100)})});
-    render();
+  if (id) return window.alert('Completed visits are retained as a clinical and billing record. Log a new visit for follow-up care.');
+  const currency = state.settings.currency;
+  const available = state.products.filter(product=>product.qty > 0 && (!product.expiry || product.expiry >= today()));
+  const options = available.map(product=>'<option value="' + escape(product.id) + '">' + escape(product.name) + ' · ' + escape(product.batch || product.sku) + ' (' + product.qty + ' available)</option>').join('');
+  openEditor('Log new home care visit',grid(
+    input('Patient name','patient','text','','required maxlength="160"'),input('Phone (optional)','phone','tel','','maxlength="48"'),
+    input('Age in years','age','number','','required min="0" max="130" step="1"'),
+    '<label>Gender<select name="gender">' + ['Not specified','Female','Male','Other'].map(option=>'<option>' + option + '</option>').join('') + '</select></label>',
+    input('Service provided','service','text','','required maxlength="240"'),
+    input('Service charges (' + escape(currency) + ')','charges','number','','required min="0" step="0.01"'),
+    input('Additional charges (' + escape(currency) + ')','additional','number',0,'required min="0" step="0.01"')
+  ) + '<label>Diagnosis / clinical details<textarea name="diagnosis" rows="3" maxlength="2000"></textarea></label><label>Additional notes<textarea name="notes" rows="3" maxlength="2000"></textarea></label>' +
+    '<fieldset><legend>Products used</legend><div id="care-products"></div>' + (options ? button('Add product used','add-care-product') : '<p class="empty">No sellable stock is available.</p>') + '</fieldset><p>Total bill <strong id="care-total">' + money(0,currency) + '</strong></p>',
+  'Save visit & generate invoice',async data=>{
+    const products = [...document.querySelectorAll('#care-products .line')].map(row=>({id:row.querySelector('[name=care-product]').value,qty:Number(row.querySelector('[name=care-qty]').value)}));
+    const result = await api('/api/care',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(data),age:Number(data.get('age')),charges:Math.round(Number(data.get('charges'))*100),additional:Math.round(Number(data.get('additional'))*100),products})});
+    careVisits = result.visits; state = result.state; page = 'Home Care'; render();
   });
+  window.careProductOptions = options;
+  updateCareTotal();
 }
+
+function addCareProduct() {
+  const row = document.createElement('div'); row.className = 'line';
+  row.innerHTML = '<label>Product<select name="care-product" required><option value="">Select a product</option>' + window.careProductOptions + '</select></label>' + input('Quantity','care-qty','number',1,'required min="1" step="1"') + button('Remove','remove-care-product');
+  $('#care-products').append(row); updateCareTotal();
+}
+function updateCareTotal() { const service = Number($('[name=charges]')?.value || 0), extra = Number($('[name=additional]')?.value || 0); const stock = [...document.querySelectorAll('#care-products .line')].reduce((sum,row)=>{const product=state.products.find(item=>item.id===row.querySelector('[name=care-product]')?.value);return sum+(product ? product.price*Number(row.querySelector('[name=care-qty]').value||0)/100 : 0);},0); const target=$('#care-total'); if(target) target.textContent=money(Math.round((service+extra+stock)*100)); }
 
 function registerMenu(label, actions) {
   return `<details class="register-menu"><summary aria-label="${escape(label)}"><span aria-hidden="true">⋮</span></summary><div class="register-menu-options">${actions}</div></details>`;
@@ -583,7 +599,7 @@ $('#preview-close').addEventListener('click',()=>$('#document-preview').close())
 $('#preview-print').addEventListener('click',()=>window.print());
 
 $('#close').addEventListener('click', () => $('#editor').close());
-$('#form').addEventListener('input', () => { if ($('#draft-total')) updateTotal(); });
+$('#form').addEventListener('input', () => { if ($('#draft-total')) updateTotal(); if ($('#care-total')) updateCareTotal(); });
 $('#form').addEventListener('submit', async event => {
   event.preventDefault();
   $('#submit').disabled = true;
@@ -608,15 +624,18 @@ document.addEventListener('click', event => {
     page = selected;
     render('page');
     if (target.closest('.account-menu')) $('#title').focus();
-    if (page === 'Home-based Care') api('/api/care').then(result=>{
+    if (page === 'Home Care') api('/api/care').then(result=>{
       careVisits = result;
-      if (page === 'Home-based Care') render();
-    }).catch(error=>{if (page === 'Home-based Care') $('#content').textContent=error.message;});
+      if (page === 'Home Care') render();
+    }).catch(error=>{if (page === 'Home Care') $('#content').textContent=error.message;});
     if (page === 'Files') api('/api/files').then(result=>{files=result;if(page==='Files') render();}).catch(error=>{$('#content').textContent=error.message;});
     return;
   }
   const actions = {
     'care-edit': () => careEditor(id),
+    'add-care-product': addCareProduct,
+    'remove-care-product': () => { target.closest('.line').remove(); updateCareTotal(); },
+    'go-page': () => { page = id; render('page'); },
     product: () => productEditor(id),
     receive: () => receiveEditor(id),
     import: importEditor,
@@ -663,7 +682,7 @@ document.addEventListener('click', event => {
       $('[data-action=range][data-id="' + id + '"]').focus();
     },
     'inspect-stock': () => { inventoryFilter = id; page = 'Inventory'; render('page'); $('#inventory-search').focus(); },
-    invoices: () => { page = 'Invoices'; render('page'); $('[data-page=Invoices]').focus(); },
+    invoices: () => { page = 'Invoices'; render('page'); $('#title').focus(); },
     'add-line': addLine,
     'remove-line': () => { target.closest('.line').remove(); updateTotal(); }
   };

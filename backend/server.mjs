@@ -116,11 +116,16 @@ function initializeBusiness() {
 initializeBusiness();
 db.exec(`CREATE TABLE IF NOT EXISTS care_visits (
   id TEXT PRIMARY KEY, patient TEXT NOT NULL, age INTEGER NOT NULL, gender TEXT NOT NULL,
-  service TEXT NOT NULL, charges INTEGER NOT NULL, currency TEXT NOT NULL, notes TEXT NOT NULL, date TEXT NOT NULL
+  service TEXT NOT NULL, charges INTEGER NOT NULL, currency TEXT NOT NULL, notes TEXT NOT NULL, date TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '', diagnosis TEXT NOT NULL DEFAULT '', additional INTEGER NOT NULL DEFAULT 0,
+  products TEXT NOT NULL DEFAULT '[]', invoice_id TEXT NOT NULL DEFAULT ''
 )`);
+for (const column of [
+  "phone TEXT NOT NULL DEFAULT ''", "diagnosis TEXT NOT NULL DEFAULT ''", "additional INTEGER NOT NULL DEFAULT 0",
+  "products TEXT NOT NULL DEFAULT '[]'", "invoice_id TEXT NOT NULL DEFAULT ''"
+]) { try { db.exec('ALTER TABLE care_visits ADD COLUMN ' + column); } catch {} }
 const listCare = db.prepare('SELECT * FROM care_visits ORDER BY date DESC,rowid DESC');
-const addCare = db.prepare('INSERT INTO care_visits VALUES (?,?,?,?,?,?,?,?,?)');
-const updateCare = db.prepare('UPDATE care_visits SET patient=?,age=?,gender=?,service=?,charges=?,notes=? WHERE id=?');
+const addCare = db.prepare('INSERT INTO care_visits (id,patient,age,gender,service,charges,currency,notes,date,phone,diagnosis,additional,products,invoice_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
 
 function checkCare(input) {
   const clean = (key,max,required = true) => {
@@ -129,10 +134,47 @@ function checkCare(input) {
     return value;
   };
   if (!Number.isInteger(input.age) || input.age < 0 || input.age > 130) throw Error('Enter age in whole years from 0 to 130.');
-  if (!Number.isSafeInteger(input.charges) || input.charges < 0 || input.charges > 10000000000) throw Error('Enter a valid charge.');
+  if (!Number.isSafeInteger(input.charges) || input.charges < 0 || input.charges > 10000000000 || !Number.isSafeInteger(input.additional) || input.additional < 0 || input.additional > 10000000000) throw Error('Enter valid charges.');
   const gender = clean('gender',32);
   if (!['Female','Male','Other','Not specified'].includes(gender)) throw Error('Select a valid gender option.');
-  return [clean('patient',160),input.age,gender,clean('service',240),input.charges,clean('notes',2000,false)];
+  return {patient:clean('patient',160),age:input.age,gender,service:clean('service',240),charges:input.charges,
+    additional:input.additional,notes:clean('notes',2000,false),phone:clean('phone',48,false),diagnosis:clean('diagnosis',2000,false)};
+}
+
+function createCareVisit(input) {
+  const care = checkCare(input);
+  const requested = Array.isArray(input.products) ? input.products : [];
+  if (requested.length > 50) throw Error('Use up to 50 products per visit.');
+  const current = JSON.parse(get.get().state);
+  const lines = [];
+  const products = current.products.map(product=>({...product}));
+  for (const item of requested) {
+    const product = products.find(value=>value.id === item.id);
+    const qty = item.qty;
+    if (!product || !Number.isSafeInteger(qty) || qty < 1 || qty > 1000000) throw Error('Check each product used.');
+    if (product.expiry && product.expiry < today()) throw Error(product.name + ' is expired and cannot be used.');
+    if (product.qty < qty) throw Error('Insufficient stock for ' + product.name + '.');
+    product.qty -= qty;
+    lines.push({product:product.id,name:product.name,sku:product.sku,unit:product.unit,batch:product.batch || '',qty,price:product.price});
+  }
+  const serviceTotal = care.charges + care.additional;
+  if (serviceTotal) lines.unshift({product:'',name:care.service,sku:'CARE',unit:'Visit',batch:'',qty:1,price:serviceTotal});
+  if (!lines.length) throw Error('Enter a service charge, additional charge, or product used.');
+  const id = randomUUID();
+  const invoice = {id:'INV-' + String(current.sales.length + 1).padStart(4,'0'),date:today(),customer:care.patient,address:'',lines,
+    currency:current.settings.currency,business:current.settings.business,businessAddress:current.settings.businessAddress || '',
+    businessEmail:current.settings.businessEmail || '',businessPhone:current.settings.businessPhone || '',
+    businessLogoId:current.settings.businessLogoId || '',billing:current.settings.billing || {},paymentInstructions:current.settings.paymentInstructions || '',
+    quote:'',paid:false,payments:[],careVisit:id};
+  current.products = products;
+  current.sales.push(invoice);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    save.run(JSON.stringify(current));
+    addCare.run(id,care.patient,care.age,care.gender,care.service,care.charges,current.settings.currency,care.notes,today(),care.phone,care.diagnosis,care.additional,JSON.stringify(lines.filter(line=>line.product).map(({product,qty})=>({id:product,qty}))),invoice.id);
+    db.exec('COMMIT');
+  } catch (error) { db.exec('ROLLBACK'); throw error; }
+  return {visits:listCare.all(),state:current};
 }
 
 const frontend = fileURLToPath(new URL('../frontend', import.meta.url));
@@ -143,6 +185,7 @@ const assets = new Map([
   ['/icon-192.png',['icon-192.png','image/png']],
   ['/icon-512.png',['icon-512.png','image/png']],
   ['/medistra-logo.png',['medistra-logo.png','image/png']],
+  ['/medistra-logo-flat.png',['medistra-logo-flat.png','image/png']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript']],
   ['/vendor/qrcode-generator.js',['vendor/qrcode-generator.js','text/javascript']],
   ['/dashboard.js',['dashboard.js','text/javascript']], ['/import.js',['import.js','text/javascript']],
@@ -254,14 +297,8 @@ const server = createServer(async (req,res) => {
   if (req.method === 'POST' && path === '/api/care') {
     try {
       const input = await body(req,20000);
-      const [patient,age,gender,service,charges,notes] = checkCare(input);
-      if (input.id) {
-        if (!updateCare.run(patient,age,gender,service,charges,notes,String(input.id)).changes) return json(404,{error:'Care record not found.'});
-      } else {
-        const currency = JSON.parse(get.get().state).settings.currency;
-        addCare.run(randomUUID(),patient,age,gender,service,charges,currency,notes,today());
-      }
-      return json(200,listCare.all());
+      if (input.id) return json(400,{error:'Completed visits are immutable. Record a new visit for follow-up care.'});
+      return json(201,createCareVisit(input));
     } catch (error) {
       return json(400,{error:error.message});
     }
