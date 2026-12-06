@@ -69,5 +69,5 @@ function dashboard({products, sales, low, docsTable}) {
   const secondary = products.length ? button('New quotation','quote') : button('Import CSV','import');
   const hero = `<section class="overview-lead"><div class="lead-copy"><h2>Today’s operations</h2><p>${attentionMessage}</p><div class="lead-actions">${primary}${secondary}</div></div>
     </section>`;
-  return `${hero}<div class="metrics">${cards}</div><div class="dashboard-grid">${trend}${health}</div><div class="dashboard-bottom">${panel('Inventory worklist', table(['Product','On hand','Priority',''],workRows,'No low-stock or expiring items to review.'))}${panel('Recent invoices',docsTable(sales.slice(0,4),'New invoices appear here when a sale is confirmed.'))}</div>`;
+  return `${hero}<div class="metrics">${cards}</div><div class="dashboard-grid">${trend}${health}</div><div class="dashboard-bottom">${panel('Inventory worklist', table(['Product','On hand','Priority',''],workRows,'No low-stock or expiring items to review.'))}${panel('Recent invoices',docsTable(sales.slice(0,4),'<p class="empty">New invoices appear here when a sale is confirmed.</p>'))}</div>`;
 }

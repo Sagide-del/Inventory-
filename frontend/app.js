@@ -23,6 +23,11 @@ function sessionHeaders(initial) {
 let page = 'Overview';
 let dashboardRange = 7;
 let inventoryFilter = '';
+const recordFilters = {
+  Quotations:{query:'',status:'All',choices:['All','Open','Converted']},
+  Sales:{query:'',status:'All',choices:['All','Today','Last 7 days']},
+  Invoices:{query:'',status:'All',choices:['All','Paid','Part paid','Unpaid']}
+};
 let submitForm;
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -70,6 +75,8 @@ async function change(action) {
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action)
   });
   render();
+  const detail = $('#record-detail');
+  if (detail.open) showRecord(detail.dataset.id,detail.dataset.kind);
 }
 
 function animateChange(element, keyframes, duration) {
@@ -80,6 +87,7 @@ function animateChange(element, keyframes, duration) {
 function render(motion) {
   $('#title').textContent = page === 'Overview' ? 'Operations overview' : page;
   $('.shell').classList.toggle('inventory-page',page === 'Inventory');
+  $('.shell').classList.toggle('record-page',Boolean(recordFilters[page]));
   $('#workspace-date').textContent = displayDay(today(), {weekday:'short', day:'numeric', month:'long', year:'numeric'});
   for (const item of document.querySelectorAll('[data-page]')) {
     if (item.dataset.page === page) item.setAttribute('aria-current', 'page');
@@ -98,20 +106,8 @@ function render(motion) {
   const products = state.products;
   const sales = [...state.sales].reverse();
   const low = products.filter(p => p.qty <= 5);
-  const docRows = docs => docs.map(d => [
-    escape(d.id), escape(d.customer), escape(d.date), money(total(d), d.currency),
-    d.id.startsWith('Q-') ? badge(d.invoice ? 'Converted' : 'Open') : badge(paymentStatus(d), !d.paid),
-    button('Preview', 'print', d.id) + ' ' + (d.id.startsWith('Q-')
-      ? d.invoice ? button('View invoice', 'print', d.invoice) : button('Convert to sale', 'convert', d.id)
-      : (d.paid ? '' : button('Record payment','paid',d.id) + ' ') + button('eTIMS reference','etims',d.id))
-  ]);
-  const docsTable = (docs, empty) => table(['Number','Customer','Date','Total','Status','Actions'], docRows(docs), empty);
-  const soldRows = sales.flatMap(d => d.lines.map(line => [
-    escape(line.name), escape(line.sku), escape(line.batch || '—'), line.qty, escape(line.unit),
-    escape(d.customer), escape(d.date), money(line.qty * line.price, d.currency), button(d.id, 'print', d.id)
-  ]));
   const views = {
-    Overview: dashboard({products, sales, low, docsTable}),
+    Overview: dashboard({products, sales, low, docsTable:(docs,empty)=>recordRows('Invoices',docs,empty)}),
     Inventory: `<section class="register" aria-label="Product register">
       <div class="register-tools">
         <label class="register-search"><span class="visually-hidden">Search inventory</span><input id="inventory-search" type="search" placeholder="Search name, SKU or batch" value="${escape(inventoryFilter)}"></label>
@@ -119,9 +115,9 @@ function render(motion) {
       </div>
       <div id="inventory-results" aria-live="polite">${stockRegister(matchStock(products))}</div>
     </section>`,
-    Quotations: panel('Quotation register', docsTable([...state.quotes].reverse(), 'Create your first quotation to get started.')),
-    Sales: panel('Products sold', table(['Product','SKU','Batch','Quantity','Unit','Customer','Date','Amount','Invoice'], soldRows, 'No sales recorded.')),
-    Invoices: panel('Invoice register', docsTable(sales, 'Confirm a sale to generate an invoice.')),
+    Quotations: recordRegister('Quotations'),
+    Sales: recordRegister('Sales'),
+    Invoices: recordRegister('Invoices'),
     Files: panel('Business files', table(['File','Size','Added',''],files.map(file => [
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
       button('Download','download-file',file.id)
@@ -130,7 +126,7 @@ function render(motion) {
       panel('Payments & tax', `<dl class="setting-status"><dt>M-Pesa</dt><dd>${state.settings.billing?.mpesaType ? escape(state.settings.billing.mpesaType) : 'Not configured'}</dd>
       <dt>Bank transfer</dt><dd>${state.settings.billing?.bankName ? escape(state.settings.billing.bankName) : 'Not configured'}</dd>
       <dt>KRA PIN</dt><dd>${state.settings.billing?.kraPin ? 'Configured' : 'Not configured'}</dd></dl>` +
-      button('Edit payment & tax details','billing') + '<p class="empty">To record a reference from an invoice issued through KRA eTIMS, open Invoices and select eTIMS reference.</p>')
+      button('Edit payment & tax details','billing') + '<p class="empty">To record a reference from an invoice issued through KRA eTIMS, open an invoice and select eTIMS reference.</p>')
 
   };
   const previousChart = motion === 'chart' ? [...document.querySelectorAll('.bar')].map(bar => bar.offsetHeight) : [];
@@ -145,10 +141,91 @@ function render(motion) {
       animateChange(bar, [{height:prior + 'px'}, {height:bar.offsetHeight + 'px'}], 250);
     });
   }
+  $('#record-search')?.addEventListener('input',event=>{
+    recordFilters[page].query = event.target.value;
+    updateRecordResults();
+  });
   $('#inventory-search')?.addEventListener('input', event => {
     inventoryFilter = event.target.value;
     $('#inventory-results').innerHTML = stockRegister(matchStock(products));
   });
+}
+
+const shortDate = date => displayDay(date,{day:'2-digit',month:'short',year:'numeric'});
+const recordStatus = doc => doc.id.startsWith('Q-') ? (doc.invoice ? 'Converted' : 'Open') : paymentStatus(doc);
+const recordTone = {'Paid':'positive','Converted':'positive','Part paid':'partial','Unpaid':'unpaid','Open':'neutral'};
+const statusPill = status => `<span class="record-status status-${recordTone[status]}">${status}</span>`;
+
+function recordRows(kind, docs, empty) {
+  if (!docs.length) return empty;
+  return `<ul class="record-list" aria-label="${kind}">${docs.map(doc => {
+    const title = kind === 'Invoices' ? doc.id : doc.customer;
+    const subtitle = kind === 'Invoices' ? doc.customer : doc.id;
+    return `<li><button type="button" class="record-row" data-action="record-detail" data-id="${escape(doc.id)}" data-kind="${kind}">
+      <span class="record-primary"><strong>${escape(title)}</strong><small>${escape(subtitle)} · ${shortDate(doc.date)}</small></span>
+      <span class="record-value"><strong>${money(total(doc),doc.currency)}</strong>${kind === 'Sales' ? '' : statusPill(recordStatus(doc))}</span>
+      <span class="record-chevron" aria-hidden="true">›</span>
+    </button></li>`;
+  }).join('')}</ul>`;
+}
+
+function recordRegister(kind) {
+  const {query,choices,status} = recordFilters[kind];
+  const filters = choices.map(choice=>`<button type="button" data-action="record-filter" data-id="${choice}" aria-pressed="${choice === status}">${choice}</button>`).join('');
+  return `<section class="record-register" aria-label="${kind} register">
+    <div class="record-tools"><label class="register-search"><span class="visually-hidden">Search ${kind.toLowerCase()}</span><input id="record-search" type="search" value="${escape(query)}" placeholder="Search customer or number"></label>
+    <div class="record-filters" role="group" aria-label="Filter ${kind.toLowerCase()}">${filters}</div></div>
+    <div id="record-results">${filteredRecordRows(kind)}</div>
+  </section>`;
+}
+
+function filteredRecordRows(kind) {
+  const docs = [...(kind === 'Quotations' ? state.quotes : state.sales)].reverse();
+  const {query,status} = recordFilters[kind];
+  const search = query.trim().toLowerCase();
+  const date = today();
+  const results = docs.filter(doc=>{
+    if (![doc.customer,doc.id].some(value=>value.toLowerCase().includes(search))) return false;
+    if (status === 'All') return true;
+    if (kind !== 'Sales') return recordStatus(doc) === status;
+    return status === 'Today' ? doc.date === date : doc.date >= offsetDay(date,-6) && doc.date <= date;
+  });
+  const firstActions = {
+    Quotations: ['Create your first quotation','quote','New quotation'],
+    Sales: ['Record your first sale','sale','Record sale'],
+    Invoices: ['Invoices appear after a sale is recorded','sale','Record sale']
+  };
+  const [message,action,label] = firstActions[kind];
+  const filtered = search || status !== 'All';
+  const empty = `<div class="record-empty">${document.querySelector(`.workspace-nav [data-page="${kind}"] svg`).outerHTML}
+    <p>${filtered ? 'No records match this search or filter.' : message}</p>
+    ${filtered ? button('Clear filters','record-clear') : button(label,action,'',true)}</div>`;
+  return recordRows(kind,results,empty);
+}
+
+function updateRecordResults() {
+  $('#record-results').innerHTML = filteredRecordRows(page);
+}
+
+function showRecord(id, kind) {
+  const doc = (kind === 'Quotations' ? state.quotes : state.sales).find(item=>item.id === id);
+  if (!doc) return;
+  const detail = $('#record-detail');
+  const isQuote = kind === 'Quotations';
+  const linkedInvoice = isQuote ? doc.invoice : doc.id;
+  $('#record-title').textContent = kind === 'Sales' ? 'Sale details' : isQuote ? 'Quotation details' : 'Invoice details';
+  const previewLabel = isQuote ? 'Preview quotation' : kind === 'Sales' ? 'View invoice · ' + escape(doc.id) : 'Preview invoice';
+  const actions = isQuote
+    ? (linkedInvoice ? button('View invoice','print',linkedInvoice) : button('Convert to sale','convert',id))
+    : kind === 'Invoices' ? (doc.paid ? '' : button('Record payment','paid',id)) + button('eTIMS reference','etims',id) : '';
+  $('#record-body').innerHTML = `<div class="record-detail-summary"><div><strong>${escape(doc.customer)}</strong><small>${escape(doc.id)} · ${shortDate(doc.date)}</small></div>
+    <div><strong>${money(total(doc),doc.currency)}</strong>${kind === 'Sales' ? '' : statusPill(recordStatus(doc))}</div></div>
+    <ul class="record-line-items" aria-label="Line items">${doc.lines.map(line=>`<li><div><strong>${escape(line.name)}</strong><small>${line.qty} × ${escape(line.unit)} · SKU ${escape(line.sku)}${line.batch ? ' · Batch ' + escape(line.batch) : ''}</small></div><strong>${money(line.qty*line.price,doc.currency)}</strong></li>`).join('')}</ul>
+    ${kind === 'Invoices' ? `<p>Balance due <strong>${money(balance(doc),doc.currency)}</strong>${doc.etimsReference ? '<br>eTIMS reference ' + escape(doc.etimsReference) : ''}</p>` : ''}
+    <div class="record-detail-actions">${button(previewLabel,'print',id,true)}${actions}</div>`;
+  detail.dataset.id = id;
+  detail.dataset.kind = kind;
+  if (!detail.open) detail.showModal();
 }
 
 function registerMenu(label, actions) {
@@ -396,6 +473,7 @@ function fileEditor() {
   });
 }
 
+$('#record-close').addEventListener('click',()=>$('#record-detail').close());
 $('#preview-close').addEventListener('click',()=>$('#document-preview').close());
 $('#preview-print').addEventListener('click',()=>window.print());
 
@@ -436,6 +514,18 @@ document.addEventListener('click', event => {
     sale: () => documentEditor(false),
     convert: () => convert(id),
     print: () => printDocument(id),
+    'record-detail': () => showRecord(id,target.dataset.kind),
+    'record-filter': () => {
+      recordFilters[page].status = id;
+      for (const filter of document.querySelectorAll('.record-filters button')) filter.setAttribute('aria-pressed',String(filter.dataset.id === id));
+      updateRecordResults();
+    },
+    'record-clear': () => {
+      recordFilters[page].query = '';
+      recordFilters[page].status = 'All';
+      render();
+      $('#record-search').focus();
+    },
     paid: () => paymentEditor(id),
     upload: fileEditor,
     'download-file': async () => {

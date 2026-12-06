@@ -424,3 +424,38 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
   .inventory-page #actions button span{font-size:1.15em;margin-right:3px}
   .inventory-page main{padding-bottom:calc(137px + env(safe-area-inset-bottom))}
 }
+
+.record-page .workspace-heading{position:sticky;top:var(--appbar-height,73px);min-height:0;z-index:3;background:#faf9f7;padding:12px 0}
+.record-page .workspace-heading h1{margin:0}
+.record-tools{display:grid;gap:9px;margin:8px 0 12px}
+.record-filters{display:flex;flex-wrap:wrap;gap:5px}
+.record-filters button{min-height:38px;background:#f1ebe4;color:#53463c;padding:6px 12px;border-radius:999px;font-size:.82rem}
+.record-filters button[aria-pressed=true]{background:#efdcd3;color:#753023}
+.record-list{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:13px;background:#fffefa}
+.record-list li+li{border-top:1px solid var(--line)}
+.record-row{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) 13px;gap:10px;align-items:center;text-align:left;min-height:61px;background:transparent;padding:9px 12px;color:#29231f}
+.record-row:hover{background:#f7f1eb}
+.record-primary,.record-value,.record-detail-summary>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.record-primary small,.record-detail-summary small,.record-line-items small{color:var(--muted);font-size:.78rem}
+.record-value{text-align:right;justify-items:end;max-width:42vw}
+.record-chevron{font-size:1.28rem;color:#7c6455;line-height:1}
+.record-status{width:max-content;max-width:100%;padding:2px 7px;border-radius:999px;font-size:.73rem;font-weight:700;line-height:1.3}
+.status-positive{background:#e2efe5;color:#27533a}
+.status-partial{background:#f6ead2;color:#704807}
+.status-unpaid{background:#f8e6df;color:#81372b}
+.status-neutral{background:#ede6df;color:#58443a}
+.record-empty{text-align:center;padding:30px 16px;border:1px dashed #ded6cd;border-radius:13px;color:#514741}
+.record-empty svg{width:27px;height:27px;color:#a84436}
+.record-detail-summary{display:flex;justify-content:space-between;gap:12px;margin-top:15px;padding:13px;border-radius:12px;background:#f4eee8;overflow-wrap:anywhere}
+.record-detail-summary>div:last-child{text-align:right;justify-items:end}
+.record-line-items{list-style:none;margin:10px 0;padding:0}
+.record-line-items li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:10px;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.record-line-items small{display:block}
+.record-detail-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+@media screen and (max-width:430px){
+  .record-page .workspace-heading h1{font-size:1.47rem}
+  .record-page .workspace-heading{gap:6px}
+  .record-page #actions button{padding-inline:8px;font-size:.85rem}
+  .record-row{padding-inline:8px;gap:6px;font-size:.88rem}
+  .record-primary small{font-size:.73rem}
+}
