@@ -605,3 +605,36 @@ body{background:var(--app-bg)}
   .patient-profile>header{grid-template-columns:minmax(0,1fr)}
   .patient-profile .patient-actions{max-width:none}
 }
+
+/* Shared invoice, sale and quotation details. */
+#record-detail {
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 4vw, 26px);
+  overflow: auto;
+}
+#record-detail > .heading {
+  gap: 12px;
+  padding-bottom: 14px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+#record-title { margin: 0; font-size: 1.35rem; }
+#record-close { min-height: 44px; }
+.record-detail-summary { align-items: start; }
+.record-detail-summary > div:last-child { font-variant-numeric: tabular-nums; }
+.record-detail-actions {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.record-detail-actions button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media screen and (max-width: 480px) {
+  .record-detail-actions > button { flex: 1 1 auto; }
+  .record-detail-actions > .primary { flex-basis: 100%; }
+}
