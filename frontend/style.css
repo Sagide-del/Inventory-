@@ -981,3 +981,16 @@ body{background:var(--app-bg)}
   .preview-controls button { flex:1 1 auto; }
 }
 @media print { #preview-error { display:none; } }
+
+.care-calendar-layout { display:grid; gap:16px; align-items:start; }
+@media (min-width:1120px) {
+  .care-calendar-layout { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); }
+}
+#care-results { margin-top:14px; }
+.care-billing-list { display:grid; gap:8px; margin:12px 0; }
+.care-billing-list label { display:grid; grid-template-columns:20px minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px; border:1px solid #dbe5ef; border-radius:8px; }
+.care-billing-list input { width:18px; height:18px; margin:0; }
+.care-billing-list small { display:block; color:var(--muted); }
+.care-timeline-item details { margin-top:12px; }
+.care-timeline-item summary { cursor:pointer; color:var(--medistra-blue); font-weight:650; }
+.dot-unbilled { color:#7855b5; }

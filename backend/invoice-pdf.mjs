@@ -63,7 +63,13 @@ export async function invoicePdf(invoice, billing, logo) {
   }
   ensureSpace(44);
   row(['Description','Qty','Rate','Amount'],true);
+  let visitId;
   for (const item of invoice.lines) {
+    if (item.visitDate && item.visitId !== visitId) {
+      ensureSpace(75);
+      row(['Visit: ' + item.visitDate,'','',''],true);
+      visitId = item.visitId;
+    }
     const detail = [item.unit,item.sku,item.batch || item.serial].filter(Boolean).join(' / ');
     row([detail ? item.name + '\n' + detail : item.name,item.qty,amount(item.price),amount(item.qty*item.price)]);
   }

@@ -188,10 +188,10 @@ function patientProfiles() {
   const workspace = JSON.parse(get.get().state);
   return listPatients.all().map(patient => {
     const visits = listCareForPatient.all(patient.id);
-    const unpaid = visits.reduce((sum,visit)=>{
-      const invoice = workspace.sales.find(item=>item.id === visit.invoice_id);
-      return sum + (invoice ? invoice.lines.reduce((total,line)=>total + line.qty * line.price,0) - (invoice.payments || []).reduce((total,payment)=>total + payment.amount,0) : 0);
-    },0);
+    const invoiceIds = new Set(visits.map(visit=>visit.invoice_id).filter(Boolean));
+    const unpaid = workspace.sales.filter(invoice=>invoiceIds.has(invoice.id) && !invoice.paid).reduce((sum,invoice)=>
+      sum + invoice.lines.reduce((total,line)=>total + line.qty * line.price,0) -
+      (invoice.payments || []).reduce((total,payment)=>total + payment.amount,0),0);
     return {...patient,visits,unpaid};
   });
 }
@@ -227,7 +227,7 @@ function careSchedule() {
   const invoices = new Map(workspace.sales.map(invoice=>[invoice.id,invoice]));
   const now = today() + nairobiTime();
   return [...allAppointments.all(),...unscheduledVisits.all()].sort((a,b)=>a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')).map(row=>{
-    const status = row.visit_id ? (invoices.get(row.invoice_id)?.paid ? 'paid' : 'follow-up')
+    const status = row.visit_id ? (!row.invoice_id ? 'unbilled' : invoices.get(row.invoice_id)?.paid ? 'paid' : 'follow-up')
       : row.date + row.time < now ? 'missed' : 'scheduled';
     return {...row,status};
   });
@@ -243,38 +243,72 @@ function createCareVisit(input) {
   const care = checkCare({...input,patient:patient.name,age:patient.age,gender:patient.gender,phone:patient.phone});
   const requested = Array.isArray(input.products) ? input.products : [];
   if (requested.length > 50) throw Error('Use up to 50 products per visit.');
-  const current = JSON.parse(get.get().state);
-  const lines = [];
-  const products = current.products.map(product=>({...product}));
-  for (const item of requested) {
-    const product = products.find(value=>value.id === item.id);
-    const qty = item.qty;
-    if (!product || product.assetType === 'Rental' || !Number.isSafeInteger(qty) || qty < 1 || qty > 1000000) throw Error('Check each product used.');
-    if (product.expiry && product.expiry < today()) throw Error(product.name + ' is expired and cannot be used.');
-    if (product.qty < qty) throw Error('Insufficient stock for ' + product.name + '.');
-    product.qty -= qty;
-    lines.push({product:product.id,name:product.variant ? product.name + ' · ' + product.variant : product.name,sku:product.sku,unit:product.unit,batch:product.batch || '',serial:product.serial || '',qty,price:product.price});
-  }
-  const serviceTotal = care.charges + care.additional;
-  if (serviceTotal) lines.unshift({product:'',name:care.service,sku:'CARE',unit:'Visit',batch:'',qty:1,price:serviceTotal});
-  if (!lines.length) throw Error('Enter a service charge, additional charge, or product used.');
-  const id = randomUUID();
-  const invoice = {id:'INV-' + String((current.numberOffsets?.sales || 0) + current.sales.length + 1).padStart(4,'0'),date:today(),customer:care.patient,address:'',lines,
-    currency:current.settings.currency,business:current.settings.business,businessAddress:current.settings.businessAddress || '',
-    businessEmail:current.settings.businessEmail || '',businessPhone:current.settings.businessPhone || '',
-    businessLogoId:current.settings.businessLogoId || '',billing:current.settings.billing || {},paymentInstructions:current.settings.paymentInstructions || '',
-    quote:'',paid:false,payments:[],careVisit:id};
-  current.products = products;
-  current.sales.push(invoice);
   db.exec('BEGIN IMMEDIATE');
+  let current;
   try {
+    current = JSON.parse(get.get().state);
+    const lines = [];
+    const products = current.products.map(product=>({...product}));
+    for (const item of requested) {
+      const product = products.find(value=>value.id === item.id);
+      const qty = item.qty;
+      if (!product || product.assetType === 'Rental' || !Number.isSafeInteger(qty) || qty < 1 || qty > 1000000) throw Error('Check each product used.');
+      if (product.expiry && product.expiry < today()) throw Error(product.name + ' is expired and cannot be used.');
+      if (product.qty < qty) throw Error('Insufficient stock for ' + product.name + '.');
+      product.qty -= qty;
+      lines.push({product:product.id,name:product.variant ? product.name + ' · ' + product.variant : product.name,sku:product.sku,unit:product.unit,batch:product.batch || '',serial:product.serial || '',qty,price:product.price});
+    }
+    const serviceTotal = care.charges + care.additional;
+    if (serviceTotal) lines.unshift({product:'',name:care.service,sku:'CARE',unit:'Visit',batch:'',qty:1,price:serviceTotal});
+    if (!lines.length) throw Error('Enter a service charge, additional charge, or product used.');
+    const id = randomUUID();
+    const date = input.date || appointment?.date || today();
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date || date > today()) {
+      throw Error('Choose a valid visit date up to today.');
+    }
+    if (!Number.isSafeInteger(lines.reduce((sum,line)=>sum + line.qty * line.price,0))) throw Error('Visit total is too high.');
+    current.products = products;
     save.run(JSON.stringify(current));
-    addCare.run(id,care.patient,care.age,care.gender,care.service,care.charges,current.settings.currency,care.notes,today(),care.phone,care.diagnosis,care.additional,JSON.stringify(lines.filter(line=>line.product).map(({product,qty,batch,serial})=>({id:product,qty,batch,serial}))),invoice.id,patient.id);
+    addCare.run(id,care.patient,care.age,care.gender,care.service,care.charges,current.settings.currency,care.notes,date,care.phone,care.diagnosis,care.additional,JSON.stringify(lines.filter(line=>line.product)),'',patient.id);
     if (appointment && !closeAppointment.run(id,appointment.id).changes) throw Error('This appointment has already been logged.');
     if (nextAppointment) addAppointment.run(randomUUID(),patient.id,...nextAppointment);
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
   return {patients:patientProfiles(),state:current,schedule:careSchedule()};
+}
+
+const markVisitBilled = db.prepare("UPDATE care_visits SET invoice_id=? WHERE id=? AND invoice_id=''");
+function billCareVisits(input) {
+  const {patientId,visitIds} = input;
+  if (!Array.isArray(visitIds) || !visitIds.length || visitIds.length > 100 || new Set(visitIds).size !== visitIds.length) throw Error('Select 1 to 100 different visits.');
+  db.exec('BEGIN IMMEDIATE');
+  let current;
+  let invoice;
+  try {
+    const patient = findPatient.get(String(patientId || ''));
+    if (!patient) throw Error('Patient not found.');
+    const visits = listCareForPatient.all(patient.id).filter(visit=>visitIds.includes(visit.id)).reverse();
+    if (visits.length !== visitIds.length || visits.some(visit=>visit.invoice_id)) throw Error('Some selected visits are already billed or unavailable. Reopen billing and try again.');
+    const currency = visits[0].currency;
+    if (visits.some(visit=>visit.currency !== currency)) throw Error('Select visits recorded in the same currency.');
+    const lines = visits.flatMap(visit=>{
+      const products = JSON.parse(visit.products);
+      if (products.some(product=>!product.name || !Number.isSafeInteger(product.price))) throw Error('A legacy visit has incomplete product prices.');
+      return [{product:'',name:visit.service,sku:'CARE',unit:'Visit',qty:1,price:visit.charges},
+        ...(visit.additional ? [{product:'',name:'Additional charges',sku:'CARE',unit:'Visit',qty:1,price:visit.additional}] : []),
+        ...products].map(line=>({...line,visitDate:visit.date,visitId:visit.id}));
+    });
+    if (!Number.isSafeInteger(lines.reduce((sum,line)=>sum + line.qty * line.price,0))) throw Error('Invoice total is too high.');
+    current = JSON.parse(get.get().state);
+    invoice = {...current.settings,id:'INV-' + String((current.numberOffsets?.sales || 0) + current.sales.length + 1).padStart(4,'0'),
+      date:today(),customer:patient.name,address:'',lines,currency,quote:'',paid:false,payments:[],careVisit:visits[0].id};
+    current.sales.push(invoice);
+    for (const visit of visits) markVisitBilled.run(invoice.id,visit.id);
+    save.run(JSON.stringify(current));
+    db.exec('COMMIT');
+  } catch (error) { db.exec('ROLLBACK'); throw error; }
+  return {invoice,state:current,patients:patientProfiles(),schedule:careSchedule()};
 }
 
 const frontend = fileURLToPath(new URL('../frontend', import.meta.url));
@@ -445,6 +479,10 @@ const server = createServer(async (req,res) => {
       if (!result.changes) return json(404,{error:'Patient not found.'});
       return json(200,{patient:{id,...patient},patients:patientProfiles()});
     } catch (error) { return json(400,{error:error.message}); }
+  }
+  if (req.method === 'POST' && path === '/api/care/invoices') {
+    try { return json(201,billCareVisits(await body(req,16000))); }
+    catch (error) { return json(400,{error:error.message}); }
   }
   if (req.method === 'GET' && path === '/api/care') return json(200,patientProfiles());
   if (req.method === 'POST' && path === '/api/care') {
