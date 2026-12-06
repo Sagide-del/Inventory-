@@ -221,7 +221,7 @@ function recordRegister(kind) {
   const filters = choices.map(choice=>`<button type="button" data-action="record-filter" data-id="${choice}" aria-pressed="${choice === status}">${choice}</button>`).join('');
   return `<section class="record-register" aria-label="${kind} register">
     <div class="record-tools"><label class="register-search"><span class="visually-hidden">Search ${kind.toLowerCase()}</span><input id="record-search" type="search" value="${escape(query)}" placeholder="Search customer or number"></label>
-    <div class="record-filters" role="group" aria-label="Filter ${kind.toLowerCase()}">${filters}</div></div>
+    <div class="record-filters${kind === 'Invoices' ? ' invoice-filters' : ''}" role="group" aria-label="Filter ${kind.toLowerCase()}">${filters}</div></div>
     <div id="record-results">${filteredRecordRows(kind)}</div>
   </section>`;
 }
