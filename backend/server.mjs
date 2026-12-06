@@ -5,6 +5,7 @@ import {mkdirSync, readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {mutate, initialState, today} from './inventory.mjs';
+import {googleAuth} from './google-auth.mjs';
 
 const filename = process.env.MEDSTOCK_DB || './data/medstock.sqlite';
 mkdirSync(dirname(filename), {recursive:true});
@@ -44,6 +45,8 @@ function verificationPage(invoice) {
 }
 
 const password = process.env.MEDSTOCK_PASSWORD;
+const google = googleAuth(process.env);
+const local = !password && !google;
 const host = process.env.HOST || '127.0.0.1';
 if ((host !== '127.0.0.1' && host !== '::1') && !password) throw Error('Set MEDSTOCK_PASSWORD before binding to a network interface.');
 const hash = text => createHash('sha256').update(text).digest();
@@ -56,6 +59,13 @@ const cookieName = 'medstock_session';
 const sessionKey = req => /(?:^|; *)medstock_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
 const sessionCookie = (value, age) => cookieName + '=' + value + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + age +
   (process.env.MEDSTOCK_SECURE_COOKIE === '1' ? '; Secure' : '');
+function createSession(previous) {
+  const now = Date.now();
+  for (const [key,expiry] of sessions) if (expiry <= now || key === previous) sessions.delete(key);
+  const next = randomBytes(32).toString('hex');
+  sessions.set(next,now + 12 * 60 * 60 * 1000);
+  return next;
+}
 db.exec('CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL, date TEXT NOT NULL, data BLOB NOT NULL)');
 const listFiles = db.prepare('SELECT id,name,size,date FROM files ORDER BY date DESC,rowid DESC');
 const findFile = db.prepare('SELECT * FROM files WHERE id=?');
@@ -98,8 +108,23 @@ const server = createServer(async (req,res) => {
   }
   const headerToken = req.headers['x-stockfolio-session'];
   const token = tabSessions && typeof headerToken === 'string' && /^[a-f0-9]{64}$/.test(headerToken) ? headerToken : sessionKey(req);
-  const signedIn = !password || (sessions.get(token) || 0) > Date.now();
-  if (req.method === 'GET' && path === '/api/session') return json(200,{signedIn,local:!password});
+  const signedIn = local || (sessions.get(token) || 0) > Date.now();
+  if (req.method === 'GET' && path === '/api/session') return json(200,{signedIn,local,googleEnabled:Boolean(google)});
+  if (req.method === 'GET' && google && path === '/api/auth/google') {
+    const {location,cookie} = google.start();
+    if (cookie) res.setHeader('Set-Cookie',cookie);
+    return res.writeHead(303,{Location:location,'Referrer-Policy':'no-referrer'}).end();
+  }
+  if (req.method === 'GET' && google && path === '/api/auth/google/callback') {
+    const query = new URLSearchParams(req.url.split('?').slice(1).join('?'));
+    const status = await google.complete(query,req.headers.cookie);
+    const cookies = [google.clearCookie];
+    if (status === 'ok') cookies.push(sessionCookie(createSession(token),43200));
+    return res.writeHead(303,{
+      Location:status === 'ok' ? '/' : '/?google_signin=' + status,
+      'Set-Cookie':cookies,'Referrer-Policy':'no-referrer'
+    }).end();
+  }
   if (req.method === 'POST' && path === '/api/login') {
     try {
       const now = Date.now();
@@ -111,9 +136,7 @@ const server = createServer(async (req,res) => {
         return json(401,{error:'Check your username and password.'});
       }
       failures = 0;
-      for (const [key,expiry] of sessions) if (expiry <= now || key === token) sessions.delete(key);
-      const next = randomBytes(32).toString('hex');
-      sessions.set(next,now + 12 * 60 * 60 * 1000);
+      const next = createSession(token);
       res.setHeader('Set-Cookie',sessionCookie(next,43200));
       return json(200,{signedIn:true,...(tabSessions ? {tabToken:next} : {})});
     } catch {

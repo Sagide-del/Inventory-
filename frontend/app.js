@@ -660,8 +660,16 @@ $('#logout').addEventListener('click',async()=>{
 });
 api('/api/session').then(session=>{
   $('#logout').hidden = session.local;
+  $('#google-option').hidden = !session.googleEnabled;
   if (session.signedIn) return loadWorkspace();
   setTabToken('');
+  const status = new URLSearchParams(window.location.search).get('google_signin');
+  if (status) {
+    $('#login-error').textContent = status === 'denied'
+      ? 'This Google account does not have access to this Stockfolio workspace.'
+      : 'Google sign-in could not finish. Please try again.';
+    history.replaceState(null,'',window.location.pathname);
+  }
   $('#login').hidden = false;
 }).catch(error=>{
   $('.shell').hidden = false;

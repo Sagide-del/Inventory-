@@ -52,3 +52,22 @@ GitHub Actions runs tests on pushes and pull requests. GitHub Pages serves stati
 - The MVP uses one workspace login. Server restarts expire active login sessions. Staff roles, patient records, and local tax integrations are outside this version. Browser-local records from the earlier preview are separate from this new database.
 
 The bundled Outfit, DM Sans and Playfair Display fonts are distributed under their respective SIL Open Font Licenses in `licenses/`.
+
+## Continue with Google
+
+In Google Cloud, create an OAuth client ID for a **Web application**. Add the
+deployed Stockfolio HTTPS origin to Authorized JavaScript origins, and add that
+origin followed by `/api/auth/google/callback` to Authorized redirect URIs. If
+the consent screen uses Testing mode, add the intended account as a test user.
+
+Set these Railway variables and redeploy:
+
+- `STOCKFOLIO_PUBLIC_ORIGIN` — the deployed HTTPS origin, without a path.
+- `STOCKFOLIO_GOOGLE_CLIENT_ID` — the OAuth client ID.
+- `STOCKFOLIO_GOOGLE_CLIENT_SECRET` — the OAuth client secret, stored in Railway.
+- `STOCKFOLIO_GOOGLE_ALLOWED_EMAILS` — comma-separated approved Google addresses.
+- `MEDSTOCK_SECURE_COOKIE=1` — use secure sign-in cookies over HTTPS.
+
+Continue with Google appears after the Google configuration is set. Approved
+accounts share this deployment's existing workspace. Keep the existing
+password login configured as a fallback.

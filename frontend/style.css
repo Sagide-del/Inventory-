@@ -483,3 +483,10 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
 @media print{
   .invoice-logo-mark,.invoice-qr img{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
+
+.google-option{display:grid;gap:11px}
+.login-divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.83rem}
+.login-divider::before,.login-divider::after{content:"";height:1px;background:var(--line);flex:1}
+.google-login{display:grid;place-items:center;min-height:44px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#282421;text-decoration:none;font-weight:700}
+.google-login:hover{background:#f4eee8}
+.google-login:focus-visible{outline:2px solid #a84436;outline-offset:2px}
