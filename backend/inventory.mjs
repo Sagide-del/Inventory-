@@ -1,4 +1,5 @@
-export const initialState = {products:[],quotes:[],sales:[],settings:{business:'Stockfolio',currency:'KES'}};
+export const businessName = 'Medistra Therapeutics Ltd';
+export const initialState = {products:[],quotes:[],sales:[],settings:{business:businessName,currency:'KES'}};
 export const today = () => new Date().toLocaleDateString('sv-SE',{timeZone:'Africa/Nairobi'});
 const integer = (value, max = 100000000) => Number.isSafeInteger(value) && value >= 0 && value <= max;
 const number = (prefix, length) => prefix + '-' + String(length + 1).padStart(4,'0');
@@ -96,7 +97,8 @@ export function mutate(state,action,date,idFactory) {
     case 'convert': {
       const quote = state.quotes.find(quote => quote.id === action.id);
       if (!quote || quote.invoice) fail('This quotation is unavailable or already converted.');
-      return recordSale(state,{...quote,billing:state.settings.billing || {},paymentInstructions:state.settings.paymentInstructions || ''},date,quote.id);
+      const {business,businessAddress,businessEmail,businessLogoId,billing,paymentInstructions} = state.settings;
+      return recordSale(state,{...quote,business,businessAddress,businessEmail,businessLogoId,billing:billing || {},paymentInstructions:paymentInstructions || ''},date,quote.id);
     }
     case 'paid':
     case 'payment': {
@@ -140,8 +142,7 @@ export function mutate(state,action,date,idFactory) {
       }
       if (billing.kraPin && !/^[A-Z]\d{9}[A-Z]$/.test(billing.kraPin)) fail('Enter a valid KRA PIN format or leave it blank.');
       return {...state,settings:{
-        currency,business:text(action.business,'business name'),businessEmail:text(action.businessEmail,'business email',true),
-        businessLogoId:state.settings.businessLogoId,businessAddress:text(action.businessAddress,'business address',true),paymentInstructions:text(action.paymentInstructions,'payment instructions',true),billing
+        ...state.settings,currency,paymentInstructions:text(action.paymentInstructions,'payment instructions',true),billing
       }};
     }
     default: return fail('Unknown inventory action.');

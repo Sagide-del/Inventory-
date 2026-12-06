@@ -71,3 +71,13 @@ Set these Railway variables and redeploy:
 Continue with Google appears after the Google configuration is set. Approved
 accounts share this deployment's existing workspace. Keep the existing
 password login configured as a fallback.
+
+## Medistra branding
+
+This deployment automatically uses Medistra Therapeutics Ltd as the issuer on
+new quotations and invoices. Configure the approved address, email and logo
+once in Railway using `STOCKFOLIO_BUSINESS_ADDRESS`,
+`STOCKFOLIO_BUSINESS_EMAIL` and `STOCKFOLIO_BUSINESS_LOGO_BASE64`.
+The logo value is the base64 contents of a PNG or JPEG. Use an optimized
+image to keep the variable small. Previously saved branding is retained when
+a variable is omitted. Previously issued documents keep their issuer snapshots.

@@ -125,7 +125,7 @@ function render(motion) {
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
       button('Download','download-file',file.id)
     ]),'Upload supplier documents, receipts, or stock spreadsheets.')),
-    Settings: panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Stockfolio</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Edit business details','settings') + ' ' + button(state.settings.businessLogoId ? 'Replace company logo' : 'Upload company logo','business-logo')) +
+    Settings: panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Stockfolio</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Billing address</dt><dd>${escape(state.settings.businessAddress || 'Awaiting official address')}</dd><dt>Company logo</dt><dd>${state.settings.businessLogoId ? 'Configured' : 'Awaiting official logo'}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Invoice preferences','settings')) +
       panel('Payments & tax', `<dl class="setting-status"><dt>M-Pesa</dt><dd>${state.settings.billing?.mpesaType ? escape(state.settings.billing.mpesaType) : 'Not configured'}</dd>
       <dt>Bank transfer</dt><dd>${state.settings.billing?.bankName ? escape(state.settings.billing.bankName) : 'Not configured'}</dd>
       <dt>KRA PIN</dt><dd>${state.settings.billing?.kraPin ? 'Configured' : 'Not configured'}</dd></dl>` +
@@ -481,34 +481,10 @@ function readFileBase64(file) {
   });
 }
 
-function businessLogoEditor() {
-  openEditor('Company logo','<p>Choose a PNG or JPEG up to 512 KB. The logo appears on invoices and quotations.</p>' +
-    '<label>Company logo<input name="logo" type="file" accept="image/png,image/jpeg" required></label>','Save logo',async data=>{
-    const file = data.get('logo');
-    if (!file.size || file.size > 512 * 1024) throw Error('Choose a PNG or JPEG logo up to 512 KB.');
-    const image = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    try {
-      image.src = objectUrl;
-      await image.decode();
-    } catch {
-      throw Error('Could not open the logo. Choose a PNG or JPEG file.');
-    } finally {
-      URL.revokeObjectURL(objectUrl);
-    }
-    state = await api('/api/business-logo',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({data:await readFileBase64(file)})});
-    render();
-  });
-}
-
 function settingsEditor() {
   const s = state.settings;
-  openEditor('Business profile', '<p class="empty">Use the business name you want customers to see on invoices and quotations.</p>' + grid(
-    input('Business name','business','text',s.business),
+  openEditor('Invoice preferences', grid(
     input('Currency (ISO code)','currency','text',s.currency,'required pattern="[A-Za-z]{3}" maxlength="3"'),
-    input('Business email','businessEmail','email',s.businessEmail,''),
-    input('Business address','businessAddress','text',s.businessAddress,''),
     input('Invoice payment instructions','paymentInstructions','text',s.paymentInstructions,'maxlength="240"')
   ), 'Save settings', data => change({type:'settings',...s.billing,...Object.fromEntries(data)}));
 }
@@ -633,7 +609,6 @@ document.addEventListener('click', event => {
       }
     },
     settings: settingsEditor,
-    'business-logo': businessLogoEditor,
     billing: billingEditor,
     etims: () => etimsEditor(id),
     range: () => {

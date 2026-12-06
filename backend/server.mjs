@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync, readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {mutate, initialState, today} from './inventory.mjs';
+import {mutate, initialState, today, businessName} from './inventory.mjs';
 import {googleAuth} from './google-auth.mjs';
 
 const filename = process.env.MEDSTOCK_DB || './data/medstock.sqlite';
@@ -71,6 +71,39 @@ const listFiles = db.prepare('SELECT id,name,size,date FROM files ORDER BY date 
 const findFile = db.prepare('SELECT * FROM files WHERE id=?');
 const insertFile = db.prepare('INSERT INTO files VALUES (?,?,?,?,?)');
 const fileBytes = db.prepare('SELECT COALESCE(SUM(size),0) AS size FROM files');
+function initializeBusiness() {
+  const address = process.env.STOCKFOLIO_BUSINESS_ADDRESS?.trim();
+  const email = process.env.STOCKFOLIO_BUSINESS_EMAIL?.trim();
+  const encodedLogo = process.env.STOCKFOLIO_BUSINESS_LOGO_BASE64?.trim();
+  const logo = encodedLogo ? Buffer.from(encodedLogo,'base64') : null;
+  const png = logo?.subarray(0,8).toString('hex') === '89504e470d0a1a0a';
+  const jpeg = logo?.subarray(0,3).toString('hex') === 'ffd8ff';
+  if (logo && (logo.length > 512 * 1024 || (!png && !jpeg))) throw Error('Configure a PNG or JPEG company logo up to 512 KB.');
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const current = get.get().state;
+    const state = JSON.parse(current);
+    const settings = state.settings;
+    settings.business = businessName;
+    if (address) settings.businessAddress = address;
+    if (email) settings.businessEmail = email;
+    if (logo) {
+      const id = createHash('sha256').update(logo).digest('hex');
+      if (!findFile.get(id)) {
+        if (fileBytes.get().size + logo.length > 100 * 1024 * 1024) throw Error('Workspace file storage cannot fit the company logo.');
+        insertFile.run(id,png ? 'Company logo.png' : 'Company logo.jpg',logo.length,today(),logo);
+      }
+      settings.businessLogoId = id;
+    }
+    const next = JSON.stringify(state);
+    if (next !== current) save.run(next);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+initializeBusiness();
 const frontend = fileURLToPath(new URL('../frontend', import.meta.url));
 const assets = new Map([
   ['/manifest.webmanifest',['manifest.webmanifest','application/manifest+json']],
@@ -159,28 +192,6 @@ const server = createServer(async (req,res) => {
     const file = findFile.get(path.split('/').at(-1));
     if (!file) return json(404,{error:'File not found.'});
     return res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename*=UTF-8''" + encodeURIComponent(file.name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16))}).end(file.data);
-  }
-  if (req.method === 'POST' && path === '/api/business-logo') {
-    try {
-      const item = await body(req,750000);
-      const data = Buffer.from(String(item.data || ''),'base64');
-      const png = data.subarray(0,8).toString('hex') === '89504e470d0a1a0a';
-      const jpeg = data.subarray(0,3).toString('hex') === 'ffd8ff';
-      if (data.length > 512 * 1024 || (!png && !jpeg)) throw Error('Choose a PNG or JPEG logo up to 512 KB.');
-      db.exec('BEGIN IMMEDIATE');
-      try {
-        if (fileBytes.get().size + data.length > 100 * 1024 * 1024) throw Error('Workspace file storage is full.');
-        const state = JSON.parse(get.get().state);
-        const id = randomUUID();
-        insertFile.run(id,png ? 'Company logo.png' : 'Company logo.jpg',data.length,today(),data);
-        state.settings.businessLogoId = id;
-        save.run(JSON.stringify(state));
-        db.exec('COMMIT');
-        return json(200,state);
-      } catch (error) { db.exec('ROLLBACK'); throw error; }
-    } catch (error) {
-      return json(400,{error:error.message});
-    }
   }
   if (req.method === 'POST' && path === '/api/files') {
     try {
