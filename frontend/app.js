@@ -79,6 +79,7 @@ function animateChange(element, keyframes, duration) {
 
 function render(motion) {
   $('#title').textContent = page === 'Overview' ? 'Operations overview' : page;
+  $('.shell').classList.toggle('inventory-page',page === 'Inventory');
   $('#workspace-date').textContent = displayDay(today(), {weekday:'short', day:'numeric', month:'long', year:'numeric'});
   for (const item of document.querySelectorAll('[data-page]')) {
     if (item.dataset.page === page) item.setAttribute('aria-current', 'page');
@@ -86,7 +87,7 @@ function render(motion) {
   }
   const controls = {
     Overview: '',
-    Inventory: button('Import CSV', 'import') + button('Add product', 'product', '', true),
+    Inventory: button('<span aria-hidden="true">+</span> Add product','product','',true),
     Quotations: button('New quotation', 'quote', '', true),
     Sales: button('Record sale', 'sale', '', true),
     Invoices: '',
@@ -97,11 +98,6 @@ function render(motion) {
   const products = state.products;
   const sales = [...state.sales].reverse();
   const low = products.filter(p => p.qty <= 5);
-  const stockRows = items => items.map(p => [
-    escape(p.name), escape(p.sku), escape(p.unit), escape(p.batch || '—'),
-    escape(p.expiry || '—'), badge(p.qty, p.qty <= 5), money(p.price), button('Receive stock','receive',p.id) + ' ' + button('Edit', 'product', p.id)
-  ]);
-  const stockTable = items => table(['Product','SKU','Unit','Batch','Expiry','In stock','Unit price',''], stockRows(items), 'No products to show.');
   const docRows = docs => docs.map(d => [
     escape(d.id), escape(d.customer), escape(d.date), money(total(d), d.currency),
     d.id.startsWith('Q-') ? badge(d.invoice ? 'Converted' : 'Open') : badge(paymentStatus(d), !d.paid),
@@ -116,7 +112,13 @@ function render(motion) {
   ]));
   const views = {
     Overview: dashboard({products, sales, low, docsTable}),
-    Inventory: panel('Product register', '<label class="search">Search inventory<input id="inventory-search" type="search" placeholder="Product name, SKU, or batch" value="' + escape(inventoryFilter) + '"></label><div id="inventory-results">' + stockTable(matchStock(products)) + '</div>'),
+    Inventory: `<section class="register" aria-label="Product register">
+      <div class="register-tools">
+        <label class="register-search"><span class="visually-hidden">Search inventory</span><input id="inventory-search" type="search" placeholder="Search name, SKU or batch" value="${escape(inventoryFilter)}"></label>
+        ${registerMenu('Inventory actions',button('Import CSV','import'))}
+      </div>
+      <div id="inventory-results" aria-live="polite">${stockRegister(matchStock(products))}</div>
+    </section>`,
     Quotations: panel('Quotation register', docsTable([...state.quotes].reverse(), 'Create your first quotation to get started.')),
     Sales: panel('Products sold', table(['Product','SKU','Batch','Quantity','Unit','Customer','Date','Amount','Invoice'], soldRows, 'No sales recorded.')),
     Invoices: panel('Invoice register', docsTable(sales, 'Confirm a sale to generate an invoice.')),
@@ -124,7 +126,7 @@ function render(motion) {
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
       button('Download','download-file',file.id)
     ]),'Upload supplier documents, receipts, or stock spreadsheets.')),
-    Settings: panel('Business profile', `<p><strong>${escape(state.settings.business)}</strong> · ${escape(state.settings.currency)}</p>` + button('Edit business details','settings')) +
+    Settings: panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Stockfolio</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Edit business details','settings')) +
       panel('Payments & tax', `<dl class="setting-status"><dt>M-Pesa</dt><dd>${state.settings.billing?.mpesaType ? escape(state.settings.billing.mpesaType) : 'Not configured'}</dd>
       <dt>Bank transfer</dt><dd>${state.settings.billing?.bankName ? escape(state.settings.billing.bankName) : 'Not configured'}</dd>
       <dt>KRA PIN</dt><dd>${state.settings.billing?.kraPin ? 'Configured' : 'Not configured'}</dd></dl>` +
@@ -145,8 +147,27 @@ function render(motion) {
   }
   $('#inventory-search')?.addEventListener('input', event => {
     inventoryFilter = event.target.value;
-    $('#inventory-results').innerHTML = stockTable(matchStock(products));
+    $('#inventory-results').innerHTML = stockRegister(matchStock(products));
   });
+}
+
+function registerMenu(label, actions) {
+  return `<details class="register-menu"><summary aria-label="${escape(label)}"><span aria-hidden="true">⋮</span></summary><div class="register-menu-options">${actions}</div></details>`;
+}
+
+function stockRegister(products) {
+  if (!products.length) return `<p class="register-empty">${inventoryFilter.trim() ? 'No products match this search.' : 'Add a product or import your stock list to get started.'}</p>`;
+  return `<ul class="register-list" aria-label="Products">${products.map(product => {
+    const optional = [product.batch && 'Batch ' + product.batch, product.expiry && 'Expiry ' + product.expiry].filter(Boolean);
+    const level = product.qty === 0 ? 'out' : product.qty <= 5 ? 'low' : 'healthy';
+    const stockLabel = {out:'Out of stock',low:'Low stock',healthy:'In stock'}[level];
+    return `<li class="register-row">
+      <div class="register-product"><strong>${escape(product.name)}</strong><small>SKU ${escape(product.sku)} · ${escape(product.unit)}</small>
+      ${optional.length ? '<small>' + optional.map(escape).join(' · ') + '</small>' : ''}</div>
+      <div class="register-numbers"><strong>${money(product.price)}</strong><small class="stock-${level}"><b>${product.qty}</b> · ${stockLabel.toLowerCase()}</small></div>
+      ${registerMenu('Actions for ' + product.name,button('Receive stock','receive',product.id) + button('Edit product','product',product.id))}
+    </li>`;
+  }).join('')}</ul>`;
 }
 
 function matchStock(products) {
@@ -312,7 +333,7 @@ function printDocument(id) {
 
 function settingsEditor() {
   const s = state.settings;
-  openEditor('Business settings', grid(
+  openEditor('Business profile', '<p class="empty">Use the business name you want customers to see on invoices and quotations.</p>' + grid(
     input('Business name','business','text',s.business),
     input('Currency (ISO code)','currency','text',s.currency,'required pattern="[A-Za-z]{3}" maxlength="3"'),
     input('Business email','businessEmail','email',s.businessEmail,''),
@@ -483,6 +504,23 @@ $('#login-form').addEventListener('submit',async event=>{
     submit.textContent = 'Sign in';
   }
 });
+document.addEventListener('click',event=>{
+  for (const menu of document.querySelectorAll('.register-menu[open]')) {
+    if (!menu.contains(event.target) || event.target.closest('[data-action]')) menu.open = false;
+  }
+},true);
+document.addEventListener('keydown',event=>{
+  if (event.key !== 'Escape') return;
+  const menu = event.target.closest('.register-menu[open]');
+  if (menu) {
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  }
+});
+const appbar = $('.appbar');
+new ResizeObserver(() => {
+  $('.shell').style.setProperty('--appbar-height',appbar.offsetHeight + 'px');
+}).observe(appbar);
 const accountMenu = $('.account-menu');
 document.addEventListener('click',event=>{
   if (!accountMenu.contains(event.target)) accountMenu.open = false;

@@ -386,3 +386,41 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
   .metric-icon{width:24px;height:24px}
   .metric-icon svg{width:15px;height:15px}
 }
+
+/* Inventory register */
+.nav-short{display:none}
+.register-tools{position:sticky;top:var(--appbar-height,73px);z-index:4;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0;background:#faf9f7}
+.register-search{min-width:0}
+.register-search input{height:44px;font-size:16px;padding-inline:12px;border-radius:10px;background:#fffefa}
+.visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.register-list{list-style:none;margin:0;padding:0 14px;background:#fffefa;border:1px solid var(--line);border-radius:14px}
+.register-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.register-row:last-child{border-bottom:0}
+.register-product,.register-numbers{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.register-product strong{color:#29231f;font-size:1rem}
+.register-product small,.register-numbers small{font-size:.79rem;color:#5b534b}
+.register-numbers{text-align:right;font-variant-numeric:tabular-nums}
+.register-numbers strong{font-size:.94rem;color:#29231f}
+.register-numbers b{font-size:.94rem}
+.register-numbers .stock-healthy{color:#315740}
+.register-numbers .stock-low{color:#815209}
+.register-numbers .stock-out{color:#923c30}
+.register-menu{position:relative}
+.register-menu summary{display:grid;place-items:center;list-style:none;cursor:pointer;width:44px;height:44px;background:#f3eee8;color:#4d382e;border-radius:10px;font-weight:800;font-size:1.2rem}
+.register-row summary{background:transparent}
+.register-menu summary::-webkit-details-marker{display:none}
+.register-menu summary:hover,.register-menu[open] summary{background:#f2e5dc}
+.register-menu summary:focus-visible{outline:2px solid #a84436;outline-offset:2px}
+.register-menu-options{display:grid;position:absolute;z-index:3;top:calc(100% + 3px);right:0;min-width:155px;padding:5px;background:#fffefa;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 25px #2c241f21}
+.register-menu-options button{text-align:left;min-height:44px;background:transparent;white-space:nowrap}
+.register-menu-options button:hover{background:#f3eee8}
+.register-empty{padding:18px 12px;color:var(--muted);margin:0}
+@media screen and (max-width:860px){
+  .workspace-nav .nav-full{display:none}
+  .workspace-nav .nav-short{display:inline}
+  .appbar nav.workspace-nav button{font-size:clamp(.625rem,2.45vw,.69rem);white-space:nowrap}
+  .inventory-page #actions{position:fixed;z-index:6;right:16px;bottom:calc(72px + env(safe-area-inset-bottom))}
+  .inventory-page #actions button{min-height:46px;box-shadow:0 5px 18px #68352945;border-radius:999px;padding:8px 15px}
+  .inventory-page #actions button span{font-size:1.15em;margin-right:3px}
+  .inventory-page main{padding-bottom:calc(137px + env(safe-area-inset-bottom))}
+}
