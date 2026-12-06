@@ -3,6 +3,8 @@
 const $ = selector => document.querySelector(selector);
 let state;
 let files = [];
+let careVisits = [];
+let careSearch = '';
 const sessionStore = 'stockfolio-preview-session';
 let tabToken = '';
 try { tabToken = sessionStorage.getItem(sessionStore) || ''; } catch { /* In-memory session remains available. */ }
@@ -102,6 +104,7 @@ function render(motion) {
     Quotations: button('New quotation', 'quote', '', true),
     Sales: button('Record sale', 'sale', '', true),
     Invoices: '',
+    'Home-based Care': button('Add care visit','care-edit','',true),
     Files: button('Upload file','upload','',true),
     Settings: ''
   };
@@ -121,6 +124,9 @@ function render(motion) {
     Quotations: recordRegister('Quotations'),
     Sales: recordRegister('Sales'),
     Invoices: recordRegister('Invoices'),
+    'Home-based Care': `<section class="record-register" aria-label="Care visits"><div class="record-tools">
+      <label class="register-search"><span class="visually-hidden">Search care visits</span><input id="care-search" type="search" placeholder="Search patient or service" value="${escape(careSearch)}"></label></div>
+      <div id="care-results">${careRows()}</div></section>`,
     Files: panel('Business files', table(['File','Size','Added',''],files.map(file => [
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
       button('Download','download-file',file.id)
@@ -144,6 +150,10 @@ function render(motion) {
       animateChange(bar, [{height:prior + 'px'}, {height:bar.offsetHeight + 'px'}], 250);
     });
   }
+  $('#care-search')?.addEventListener('input',event=>{
+    careSearch = event.target.value;
+    $('#care-results').innerHTML = careRows();
+  });
   $('#record-search')?.addEventListener('input',event=>{
     recordFilters[page].query = event.target.value;
     updateRecordResults();
@@ -231,6 +241,37 @@ function showRecord(id, kind) {
   detail.dataset.id = id;
   detail.dataset.kind = kind;
   if (!detail.open) detail.showModal();
+}
+
+function careRows() {
+  const query = careSearch.trim().toLowerCase();
+  const matches = careVisits.filter(visit=>[visit.patient,visit.service].some(value=>value.toLowerCase().includes(query)));
+  if (!matches.length) return `<div class="record-empty"><p>${query ? 'No care visits match this search.' : 'No care visits recorded yet.'}</p>
+    ${query ? '' : button('Add your first visit','care-edit','',true)}</div>`;
+  return `<ul class="record-list" aria-label="Care visits">${matches.map(visit=>`<li>
+    <button type="button" class="record-row" data-action="care-edit" data-id="${escape(visit.id)}">
+      <span class="record-primary"><strong>${escape(visit.patient)}</strong><small>${escape(visit.service)} · ${shortDate(visit.date)}</small></span>
+      <span class="record-value"><strong>${money(visit.charges,visit.currency)}</strong></span>
+      <span class="record-chevron" aria-hidden="true">›</span>
+    </button></li>`).join('')}</ul>`;
+}
+
+function careEditor(id) {
+  const visit = careVisits.find(item=>item.id === id) || {};
+  const currency = visit.currency || state.settings.currency;
+  openEditor(id ? 'Care visit' : 'Add care visit',grid(
+    input('Patient name','patient','text',visit.patient,'required maxlength="160"'),
+    input('Age in years','age','number',visit.age,'required min="0" max="130" step="1"'),
+    '<label>Gender<select name="gender" aria-label="Gender">' + ['Not specified','Female','Male','Other'].map(option=>
+      '<option' + (visit.gender === option ? ' selected' : '') + '>' + option + '</option>').join('') + '</select></label>',
+    input('Service','service','text',visit.service,'required maxlength="240"'),
+    input('Charges (' + escape(currency) + ')','charges','number',visit.charges == null ? '' : visit.charges/100,'required min="0" max="100000000" step="0.01"')
+  ) + '<label>Additional notes<textarea name="notes" rows="4" maxlength="2000">' + escape(visit.notes) + '</textarea></label>',
+  id ? 'Save changes' : 'Save visit',async data=>{
+    careVisits = await api('/api/care',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...Object.fromEntries(data),id,age:Number(data.get('age')),charges:Math.round(Number(data.get('charges'))*100)})});
+    render();
+  });
 }
 
 function registerMenu(label, actions) {
@@ -394,12 +435,14 @@ async function printDocument(id) {
   const billing = d.billing || state.settings.billing || {};
   const isQuote = id.startsWith('Q-');
   const title = isQuote ? 'Quotation' : 'Invoice';
-  const contact = [d.businessAddress,d.businessEmail,d.businessPhone].filter(Boolean).map(escape).join('<br>');
+  const defaults = !d.business || ['Medstock','Stockfolio',state.settings.business].includes(d.business) ? state.settings : {};
+  const issuer = defaults.business || d.business;
+  const contact = ['businessAddress','businessEmail','businessPhone'].map(field=>d[field] || defaults[field]).filter(Boolean).map(escape).join('<br>');
   const payments = d.payments || [];
   const printButton = $('#preview-print');
-  const logoId = d.businessLogoId || (d.business === state.settings.business ? state.settings.businessLogoId : '');
+  const logoId = d.businessLogoId || defaults.businessLogoId;
   printButton.disabled = !isQuote || Boolean(logoId);
-  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="company-logo-slot"></div><div class="brand invoice-brand">${stockfolioMark} Stockfolio</div><small class="invoice-identity-label">Issued by</small><strong class="invoice-issuer">${escape(d.business === 'Medstock' ? 'Stockfolio' : d.business)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
+  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="company-logo-slot"></div><div class="brand invoice-brand">${stockfolioMark} Stockfolio</div><small class="invoice-identity-label">Issued by</small><strong class="invoice-issuer">${escape(issuer)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
     <div><h1>${title}</h1><strong class="invoice-number">${escape(id)}</strong></div></div>
     <div class="invoice-meta"><div><small>Bill to</small><strong>${escape(d.customer)}</strong><div>${escape(d.address)}</div></div>
     <div><small>Issued</small><strong>${shortDate(d.date)}</strong>${d.quote ? '<div>Quote ' + escape(d.quote) + '</div>' : ''}${d.etimsReference ? '<div>eTIMS reference ' + escape(d.etimsReference) + '</div>' : ''}</div>
@@ -419,7 +462,7 @@ async function printDocument(id) {
   const logoSlot = $('#paper .company-logo-slot');
   preview.showModal();
   try {
-    if (logoId) await loadCompanyLogo(logoSlot,logoId,d.business);
+    if (logoId) await loadCompanyLogo(logoSlot,logoId,issuer);
     if (!logoSlot.isConnected) return;
     if (isQuote) {
       printButton.disabled = false;
@@ -568,10 +611,15 @@ document.addEventListener('click', event => {
     page = selected;
     render('page');
     if (target.closest('.account-menu')) $('#title').focus();
+    if (page === 'Home-based Care') api('/api/care').then(result=>{
+      careVisits = result;
+      if (page === 'Home-based Care') render();
+    }).catch(error=>{if (page === 'Home-based Care') $('#content').textContent=error.message;});
     if (page === 'Files') api('/api/files').then(result=>{files=result;if(page==='Files') render();}).catch(error=>{$('#content').textContent=error.message;});
     return;
   }
   const actions = {
+    'care-edit': () => careEditor(id),
     product: () => productEditor(id),
     receive: () => receiveEditor(id),
     import: importEditor,

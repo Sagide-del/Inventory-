@@ -18,7 +18,14 @@ db.exec('CREATE TABLE IF NOT EXISTS invoice_signing (id INTEGER PRIMARY KEY CHEC
 db.prepare('INSERT OR IGNORE INTO invoice_signing VALUES (1, ?)').run(randomBytes(32));
 const invoiceKey = db.prepare('SELECT key FROM invoice_signing WHERE id=1').get().key;
 const findInvoice = id => JSON.parse(get.get().state).sales.find(invoice => invoice.id === id);
-const invoiceIssuer = invoice => invoice.business === 'Medstock' ? 'Stockfolio' : invoice.business;
+function businessLetterhead(invoice) {
+  const settings = JSON.parse(get.get().state).settings;
+  if (invoice.business && !['Medstock','Stockfolio',settings.business].includes(invoice.business)) return invoice;
+  return {...invoice,business:settings.business,
+    businessAddress:invoice.businessAddress || settings.businessAddress,
+    businessEmail:invoice.businessEmail || settings.businessEmail,
+    businessPhone:invoice.businessPhone || settings.businessPhone};
+}
 const invoiceSignature = invoice => createHmac('sha256',invoiceKey)
   .update(JSON.stringify(['stockfolio-invoice-v1',invoice.id,invoice.business,invoice.customer,invoice.date,invoice.currency,invoice.lines]))
   .digest('base64url').slice(0,32);
@@ -29,11 +36,12 @@ const htmlText = value => String(value ?? '').replace(/[&<>"']/g,char=>({
 function verificationPage(invoice) {
   let result = '<h1>Invoice could not be verified</h1><p>Check the link or ask the issuing business for a fresh copy.</p>';
   if (invoice) {
+    const issuer = businessLetterhead(invoice);
     const amount = invoice.lines.reduce((sum,line)=>sum + line.qty * line.price,0);
     const formatted = new Intl.NumberFormat('en',{style:'currency',currency:invoice.currency,currencyDisplay:'code',
       minimumFractionDigits:2,maximumFractionDigits:2}).format(amount/100);
-    const fields = [['Invoice number',invoice.id],['Issuing business',invoiceIssuer(invoice)],
-      ['Business address',invoice.businessAddress],['Business email',invoice.businessEmail],['Business phone',invoice.businessPhone],['Date issued',invoice.date],
+    const fields = [['Invoice number',invoice.id],['Issuing business',issuer.business],
+      ['Business address',issuer.businessAddress],['Business email',issuer.businessEmail],['Business phone',issuer.businessPhone],['Date issued',invoice.date],
       ['Invoice total',formatted],['eTIMS reference',invoice.etimsReference]].filter(([,value])=>value);
     result = '<h1>Invoice verified</h1><p>This invoice number and the details below match the Stockfolio record.</p><dl>' +
       fields.map(([label,value])=>'<dt>' + label + '</dt><dd>' + htmlText(value) + '</dd>').join('') +
@@ -106,6 +114,27 @@ function initializeBusiness() {
   }
 }
 initializeBusiness();
+db.exec(`CREATE TABLE IF NOT EXISTS care_visits (
+  id TEXT PRIMARY KEY, patient TEXT NOT NULL, age INTEGER NOT NULL, gender TEXT NOT NULL,
+  service TEXT NOT NULL, charges INTEGER NOT NULL, currency TEXT NOT NULL, notes TEXT NOT NULL, date TEXT NOT NULL
+)`);
+const listCare = db.prepare('SELECT * FROM care_visits ORDER BY date DESC,rowid DESC');
+const addCare = db.prepare('INSERT INTO care_visits VALUES (?,?,?,?,?,?,?,?,?)');
+const updateCare = db.prepare('UPDATE care_visits SET patient=?,age=?,gender=?,service=?,charges=?,notes=? WHERE id=?');
+
+function checkCare(input) {
+  const clean = (key,max,required = true) => {
+    const value = typeof input[key] === 'string' ? input[key].trim() : '';
+    if ((required && !value) || value.length > max) throw Error('Check the ' + key + ' field.');
+    return value;
+  };
+  if (!Number.isInteger(input.age) || input.age < 0 || input.age > 130) throw Error('Enter age in whole years from 0 to 130.');
+  if (!Number.isSafeInteger(input.charges) || input.charges < 0 || input.charges > 10000000000) throw Error('Enter a valid charge.');
+  const gender = clean('gender',32);
+  if (!['Female','Male','Other','Not specified'].includes(gender)) throw Error('Select a valid gender option.');
+  return [clean('patient',160),input.age,gender,clean('service',240),input.charges,clean('notes',2000,false)];
+}
+
 const frontend = fileURLToPath(new URL('../frontend', import.meta.url));
 const assets = new Map([
   ['/manifest.webmanifest',['manifest.webmanifest','application/manifest+json']],
@@ -219,6 +248,22 @@ const server = createServer(async (req,res) => {
     const invoice = findInvoice(verificationRequest[1]);
     if (!invoice) return json(404,{error:'Invoice not found.'});
     return json(200,{path:'/verify/invoice/' + invoice.id + '/' + invoiceSignature(invoice)});
+  }
+  if (req.method === 'GET' && path === '/api/care') return json(200,listCare.all());
+  if (req.method === 'POST' && path === '/api/care') {
+    try {
+      const input = await body(req,20000);
+      const [patient,age,gender,service,charges,notes] = checkCare(input);
+      if (input.id) {
+        if (!updateCare.run(patient,age,gender,service,charges,notes,String(input.id)).changes) return json(404,{error:'Care record not found.'});
+      } else {
+        const currency = JSON.parse(get.get().state).settings.currency;
+        addCare.run(randomUUID(),patient,age,gender,service,charges,currency,notes,today());
+      }
+      return json(200,listCare.all());
+    } catch (error) {
+      return json(400,{error:error.message});
+    }
   }
   if (req.method === 'GET' && path === '/api/state') return json(200,JSON.parse(get.get().state));
   if (req.method === 'POST' && path === '/api/actions') {
