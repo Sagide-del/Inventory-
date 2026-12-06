@@ -186,6 +186,7 @@ const assets = new Map([
   ['/icon-512.png',['icon-512.png','image/png']],
   ['/medistra-logo.png',['medistra-logo.png','image/png']],
   ['/medistra-logo-flat.png',['medistra-logo-flat.png','image/png']],
+  ['/medistra-logo-original.png',['medistra-logo-original.png','image/png']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript']],
   ['/vendor/qrcode-generator.js',['vendor/qrcode-generator.js','text/javascript']],
   ['/dashboard.js',['dashboard.js','text/javascript']], ['/import.js',['import.js','text/javascript']],

@@ -41,7 +41,7 @@ const receivedTotal = doc => doc.paid && !doc.payments?.length ? total(doc) :
   (doc.payments || []).reduce((sum,payment) => sum + payment.amount,0);
 const balance = doc => total(doc) - receivedTotal(doc);
 const paymentStatus = doc => doc.paid ? 'Paid' : receivedTotal(doc) ? 'Part paid' : 'Unpaid';
-const medistraMark = '<img class="invoice-logo-mark" src="/medistra-logo-flat.png" alt="">';
+const medistraMark = '<img class="invoice-logo-mark" src="/medistra-logo-original.png" alt="">';
 const paymentModes = ['M-Pesa','Bank transfer','Cash','Card','Other'];
 const money = (cents, currency = state.settings.currency) =>
   new Intl.NumberFormat('en', {style:'currency', currency, currencyDisplay:'code', minimumFractionDigits:2, maximumFractionDigits:2}).format(cents / 100);
@@ -102,7 +102,6 @@ function render(motion) {
     Sales: button('Record sale', 'sale', '', true),
     Invoices: '',
     'Home Care': button('Log new visit','care-edit','',true),
-    More: '',
     Files: button('Upload file','upload','',true),
     Settings: ''
   };
@@ -127,7 +126,6 @@ function render(motion) {
     'Home Care': `<section class="record-register" aria-label="Care visits"><div class="record-tools">
       <label class="register-search"><span class="visually-hidden">Search care visits</span><input id="care-search" type="search" placeholder="Search patient, phone or service" value="${escape(careSearch)}"></label></div>
       <div id="care-results">${careRows()}</div></section>`,
-    More: `<section class="panel"><h2>More</h2><p class="empty">Documents, invoices and workspace settings.</p><div class="more-actions">${button('Quotations','go-page','Quotations')}${button('Invoices','go-page','Invoices')}${button('Files','go-page','Files')}${button('Settings','go-page','Settings')}</div></section>`,
     Files: panel('Business files', table(['File','Size','Added',''],files.map(file => [
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
       button('Download','download-file',file.id)
@@ -453,9 +451,8 @@ async function printDocument(id) {
   const contact = ['businessAddress','businessEmail','businessPhone'].map(field=>d[field] || defaults[field]).filter(Boolean).map(escape).join('<br>');
   const payments = d.payments || [];
   const printButton = $('#preview-print');
-  const logoId = d.businessLogoId || defaults.businessLogoId;
-  printButton.disabled = !isQuote || Boolean(logoId);
-  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="company-logo-slot"></div><div class="brand invoice-brand">${medistraMark} Medistra Therapeutics</div><small class="invoice-identity-label">Issued by</small><strong class="invoice-issuer">${escape(issuer)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
+  printButton.disabled = !isQuote;
+  $('#paper').innerHTML = `<div class="invoice-heading"><div><div class="brand invoice-brand">${medistraMark} Medistra Therapeutics</div><small class="invoice-identity-label">Issued by</small><strong class="invoice-issuer">${escape(issuer)}</strong><div>${contact}</div>${billing.kraPin ? '<div>KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
     <div><h1>${title}</h1><strong class="invoice-number">${escape(id)}</strong></div></div>
     <div class="invoice-meta"><div><small>Bill to</small><strong>${escape(d.customer)}</strong><div>${escape(d.address)}</div></div>
     <div><small>Issued</small><strong>${shortDate(d.date)}</strong>${d.quote ? '<div>Quote ' + escape(d.quote) + '</div>' : ''}${d.etimsReference ? '<div>eTIMS reference ' + escape(d.etimsReference) + '</div>' : ''}</div>
@@ -472,11 +469,8 @@ async function printDocument(id) {
   const preview = $('#document-preview');
   if (!isQuote) $('#paper').insertAdjacentHTML('beforeend','<section class="invoice-verification" aria-live="polite"><strong>Verify this invoice</strong><p>Preparing your verification QR code…</p></section>');
   const verificationBlock = $('#paper .invoice-verification');
-  const logoSlot = $('#paper .company-logo-slot');
   preview.showModal();
   try {
-    if (logoId) await loadCompanyLogo(logoSlot,logoId,issuer);
-    if (!logoSlot.isConnected) return;
     if (isQuote) {
       printButton.disabled = false;
       return;
@@ -495,8 +489,6 @@ async function printDocument(id) {
     if (!verificationBlock.isConnected) return;
     printButton.disabled = false;
   } catch {
-    if (!logoSlot.isConnected) return;
-    if (logoId && !logoSlot.querySelector('img')) logoSlot.textContent = 'Could not load the company logo. Close this preview and try again.';
     if (verificationBlock) verificationBlock.querySelector('p').textContent = 'Could not prepare this invoice. Close this preview and try again.';
   }
 }
@@ -619,7 +611,8 @@ document.addEventListener('click', event => {
   if (!target || !state) return;
   const {page: selected, action, id} = target.dataset;
   if (selected) {
-    $('.account-menu').open = false;
+    const accountMenu = $('.account-menu');
+    if (accountMenu) accountMenu.open = false;
     if (page === selected) return;
     page = selected;
     render('page');
@@ -635,7 +628,6 @@ document.addEventListener('click', event => {
     'care-edit': () => careEditor(id),
     'add-care-product': addCareProduct,
     'remove-care-product': () => { target.closest('.line').remove(); updateCareTotal(); },
-    'go-page': () => { page = id; render('page'); },
     product: () => productEditor(id),
     receive: () => receiveEditor(id),
     import: importEditor,
@@ -741,15 +733,17 @@ new ResizeObserver(() => {
   $('.shell').style.setProperty('--appbar-height',appbar.offsetHeight + 'px');
 }).observe(appbar);
 const accountMenu = $('.account-menu');
-document.addEventListener('click',event=>{
-  if (!accountMenu.contains(event.target)) accountMenu.open = false;
-});
-document.addEventListener('keydown',event=>{
-  if (event.key === 'Escape' && accountMenu.open) {
-    accountMenu.open = false;
-    accountMenu.querySelector('summary').focus();
-  }
-});
+if (accountMenu) {
+  document.addEventListener('click',event=>{
+    if (!accountMenu.contains(event.target)) accountMenu.open = false;
+  });
+  document.addEventListener('keydown',event=>{
+    if (event.key === 'Escape' && accountMenu.open) {
+      accountMenu.open = false;
+      accountMenu.querySelector('summary').focus();
+    }
+  });
+}
 $('#logout').addEventListener('click',async()=>{
   try {
     await api('/api/logout',{method:'POST'});
