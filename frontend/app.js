@@ -30,6 +30,11 @@ function sessionHeaders(initial) {
   return headers;
 }
 let page = 'Overview';
+const sectionTabs = {
+  Sales:['Quotations','Sales'],
+  Payments:['Invoices','Receipts']
+};
+const sectionFor = view => Object.keys(sectionTabs).find(section=>sectionTabs[section].includes(view)) || view;
 let dashboardRange = 7;
 let inventoryFilter = '';
 let inventoryStatus = 'all';
@@ -96,12 +101,14 @@ function animateChange(element, keyframes, duration) {
 }
 
 function render(motion) {
-  $('#title').textContent = page === 'Overview' ? 'Operations overview' : page;
+  const section = sectionFor(page);
+  const tabs = sectionTabs[section];
+  $('#title').textContent = section === 'Overview' ? 'Operations overview' : section;
   $('.shell').classList.toggle('inventory-page',page === 'Inventory');
   $('.shell').classList.toggle('record-page',Boolean(recordFilters[page]));
   $('#workspace-date').textContent = displayDay(today(), {weekday:'short', day:'numeric', month:'long', year:'numeric'});
   for (const item of document.querySelectorAll('[data-page]')) {
-    if (item.dataset.page === page) item.setAttribute('aria-current', 'page');
+    if (item.dataset.page === section) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   }
   const controls = {
@@ -110,6 +117,7 @@ function render(motion) {
     Quotations: button('New quotation', 'quote', '', true),
     Sales: button('Record sale', 'sale', '', true),
     Invoices: '',
+    Receipts: '',
     'Home Care': selectedPatientId ? '' : careView === 'calendar' ? button('Schedule visit','care-schedule','',true) : button('Add patient','patient-new','',true),
     Files: button('Upload file','upload','',true),
     Settings: ''
@@ -134,6 +142,7 @@ function render(motion) {
     Quotations: recordRegister('Quotations'),
     Sales: recordRegister('Sales'),
     Invoices: recordRegister('Invoices'),
+    Receipts: receiptsRegister(),
     'Home Care': homeCareView(),
     Files: panel('Business files', table(['File','Size','Added',''],files.map(file => [
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
@@ -147,7 +156,10 @@ function render(motion) {
 
   };
   const previousChart = motion === 'chart' ? [...document.querySelectorAll('.bar')].map(bar => bar.offsetHeight) : [];
-  $('#content').innerHTML = views[page];
+  const toggle = tabs ? `<div class="section-tabs" role="group" aria-label="${section} views">${tabs.map(tab=>
+    `<button type="button" data-view="${tab}" aria-pressed="${tab === page}">${tab}</button>`
+  ).join('')}</div>` : '';
+  $('#content').innerHTML = toggle + views[page];
   if (motion === 'page') animateChange($('#content'), [
     {opacity:.68, transform:'translateY(5px)'}, {opacity:1, transform:'translateY(0)'}
   ], 190);
@@ -208,6 +220,19 @@ function recordRegister(kind) {
     <div class="record-filters" role="group" aria-label="Filter ${kind.toLowerCase()}">${filters}</div></div>
     <div id="record-results">${filteredRecordRows(kind)}</div>
   </section>`;
+}
+
+function receiptsRegister() {
+  const receipts = [...state.sales].reverse().flatMap(doc =>
+    [...(doc.payments || [])].reverse().map(payment=>({doc,payment}))
+  ).sort((a,b)=>b.payment.date.localeCompare(a.payment.date));
+  if (!receipts.length) return '<div class="record-empty"><p>No receipts yet. Recorded invoice payments will appear here.</p></div>';
+  return `<ul class="record-list" aria-label="Recorded payments">${receipts.map(({doc,payment})=>`
+    <li><button type="button" class="record-row" data-action="record-detail" data-id="${escape(doc.id)}" data-kind="Invoices">
+      <span class="record-primary"><strong>${escape(doc.customer)}</strong><small>${escape(doc.id)} · ${shortDate(payment.date)}</small></span>
+      <span class="record-value"><strong>${money(payment.amount,doc.currency)}</strong><small>${escape(payment.mode)}${payment.reference ? ' · ' + escape(payment.reference) : ''}</small></span>
+      <span class="record-chevron" aria-hidden="true">›</span>
+    </button></li>`).join('')}</ul>`;
 }
 
 function filteredRecordRows(kind) {
@@ -903,12 +928,19 @@ $('#form').addEventListener('submit', async event => {
 document.addEventListener('click', event => {
   const target = event.target.closest('button');
   if (!target || !state) return;
-  const {page: selected, action, id} = target.dataset;
+  const {page: selected, view, action, id} = target.dataset;
+  if (view) {
+    if (view === page) return;
+    page = view;
+    render('page');
+    $(`[data-view="${view}"]`).focus();
+    return;
+  }
   if (selected) {
     const accountMenu = $('.account-menu');
     if (accountMenu) accountMenu.open = false;
-    if (page === selected) return;
-    page = selected;
+    if (sectionFor(page) === selected) return;
+    page = selected === 'Payments' ? 'Invoices' : selected;
     render('page');
     if (target.closest('.account-menu')) $('#title').focus();
     if (page === 'Home Care') loadCare();
