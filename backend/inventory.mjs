@@ -97,8 +97,8 @@ export function mutate(state,action,date,idFactory) {
     case 'convert': {
       const quote = state.quotes.find(quote => quote.id === action.id);
       if (!quote || quote.invoice) fail('This quotation is unavailable or already converted.');
-      const {business,businessAddress,businessEmail,businessLogoId,billing,paymentInstructions} = state.settings;
-      return recordSale(state,{...quote,business,businessAddress,businessEmail,businessLogoId,billing:billing || {},paymentInstructions:paymentInstructions || ''},date,quote.id);
+      const {business,businessAddress,businessEmail,businessPhone,businessLogoId,billing,paymentInstructions} = state.settings;
+      return recordSale(state,{...quote,business,businessAddress,businessEmail,businessPhone,businessLogoId,billing:billing || {},paymentInstructions:paymentInstructions || ''},date,quote.id);
     }
     case 'paid':
     case 'payment': {

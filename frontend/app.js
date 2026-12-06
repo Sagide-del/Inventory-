@@ -125,7 +125,7 @@ function render(motion) {
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
       button('Download','download-file',file.id)
     ]),'Upload supplier documents, receipts, or stock spreadsheets.')),
-    Settings: panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Stockfolio</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Billing address</dt><dd>${escape(state.settings.businessAddress || 'Awaiting official address')}</dd><dt>Company logo</dt><dd>${state.settings.businessLogoId ? 'Configured' : 'Awaiting official logo'}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Invoice preferences','settings')) +
+    Settings: panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Stockfolio</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Billing address</dt><dd>${escape(state.settings.businessAddress || 'Awaiting official address')}</dd><dt>Business email</dt><dd>${escape(state.settings.businessEmail || '—')}</dd><dt>Business phone</dt><dd>${escape(state.settings.businessPhone || '—')}</dd><dt>Company logo</dt><dd>${state.settings.businessLogoId ? 'Configured' : 'Awaiting official logo'}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Invoice preferences','settings')) +
       panel('Payments & tax', `<dl class="setting-status"><dt>M-Pesa</dt><dd>${state.settings.billing?.mpesaType ? escape(state.settings.billing.mpesaType) : 'Not configured'}</dd>
       <dt>Bank transfer</dt><dd>${state.settings.billing?.bankName ? escape(state.settings.billing.bankName) : 'Not configured'}</dd>
       <dt>KRA PIN</dt><dd>${state.settings.billing?.kraPin ? 'Configured' : 'Not configured'}</dd></dl>` +
@@ -394,7 +394,7 @@ async function printDocument(id) {
   const billing = d.billing || state.settings.billing || {};
   const isQuote = id.startsWith('Q-');
   const title = isQuote ? 'Quotation' : 'Invoice';
-  const contact = [d.businessAddress,d.businessEmail].filter(Boolean).map(escape).join('<br>');
+  const contact = [d.businessAddress,d.businessEmail,d.businessPhone].filter(Boolean).map(escape).join('<br>');
   const payments = d.payments || [];
   const printButton = $('#preview-print');
   const logoId = d.businessLogoId || (d.business === state.settings.business ? state.settings.businessLogoId : '');

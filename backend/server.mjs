@@ -33,7 +33,7 @@ function verificationPage(invoice) {
     const formatted = new Intl.NumberFormat('en',{style:'currency',currency:invoice.currency,currencyDisplay:'code',
       minimumFractionDigits:2,maximumFractionDigits:2}).format(amount/100);
     const fields = [['Invoice number',invoice.id],['Issuing business',invoiceIssuer(invoice)],
-      ['Business address',invoice.businessAddress],['Business email',invoice.businessEmail],['Date issued',invoice.date],
+      ['Business address',invoice.businessAddress],['Business email',invoice.businessEmail],['Business phone',invoice.businessPhone],['Date issued',invoice.date],
       ['Invoice total',formatted],['eTIMS reference',invoice.etimsReference]].filter(([,value])=>value);
     result = '<h1>Invoice verified</h1><p>This invoice number and the details below match the Stockfolio record.</p><dl>' +
       fields.map(([label,value])=>'<dt>' + label + '</dt><dd>' + htmlText(value) + '</dd>').join('') +
@@ -72,10 +72,11 @@ const findFile = db.prepare('SELECT * FROM files WHERE id=?');
 const insertFile = db.prepare('INSERT INTO files VALUES (?,?,?,?,?)');
 const fileBytes = db.prepare('SELECT COALESCE(SUM(size),0) AS size FROM files');
 function initializeBusiness() {
-  const address = process.env.STOCKFOLIO_BUSINESS_ADDRESS?.trim();
-  const email = process.env.STOCKFOLIO_BUSINESS_EMAIL?.trim();
+  const address = process.env.STOCKFOLIO_BUSINESS_ADDRESS?.trim() || 'Daima Towers M4, Eldoret';
+  const email = process.env.STOCKFOLIO_BUSINESS_EMAIL?.trim() || 'medistratherapheuticsltd@gmail.com';
+  const phone = process.env.STOCKFOLIO_BUSINESS_PHONE?.trim() || '+254 716 548 182';
   const encodedLogo = process.env.STOCKFOLIO_BUSINESS_LOGO_BASE64?.trim();
-  const logo = encodedLogo ? Buffer.from(encodedLogo,'base64') : null;
+  const logo = encodedLogo ? Buffer.from(encodedLogo,'base64') : readFileSync(new URL('./assets/medistra-logo.png',import.meta.url));
   const png = logo?.subarray(0,8).toString('hex') === '89504e470d0a1a0a';
   const jpeg = logo?.subarray(0,3).toString('hex') === 'ffd8ff';
   if (logo && (logo.length > 512 * 1024 || (!png && !jpeg))) throw Error('Configure a PNG or JPEG company logo up to 512 KB.');
@@ -87,7 +88,8 @@ function initializeBusiness() {
     settings.business = businessName;
     if (address) settings.businessAddress = address;
     if (email) settings.businessEmail = email;
-    if (logo) {
+    settings.businessPhone = phone;
+    if (encodedLogo || !settings.businessLogoId || !findFile.get(settings.businessLogoId)) {
       const id = createHash('sha256').update(logo).digest('hex');
       if (!findFile.get(id)) {
         if (fileBytes.get().size + logo.length > 100 * 1024 * 1024) throw Error('Workspace file storage cannot fit the company logo.');
