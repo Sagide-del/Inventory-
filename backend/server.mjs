@@ -122,10 +122,19 @@ db.exec(`CREATE TABLE IF NOT EXISTS care_visits (
 )`);
 for (const column of [
   "phone TEXT NOT NULL DEFAULT ''", "diagnosis TEXT NOT NULL DEFAULT ''", "additional INTEGER NOT NULL DEFAULT 0",
-  "products TEXT NOT NULL DEFAULT '[]'", "invoice_id TEXT NOT NULL DEFAULT ''"
+  "products TEXT NOT NULL DEFAULT '[]'", "invoice_id TEXT NOT NULL DEFAULT ''", "patient_id TEXT NOT NULL DEFAULT ''"
 ]) { try { db.exec('ALTER TABLE care_visits ADD COLUMN ' + column); } catch {} }
+db.exec(`CREATE TABLE IF NOT EXISTS patients (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL, age INTEGER NOT NULL, gender TEXT NOT NULL,
+  primary_condition TEXT NOT NULL DEFAULT '', created TEXT NOT NULL
+)`);
 const listCare = db.prepare('SELECT * FROM care_visits ORDER BY date DESC,rowid DESC');
-const addCare = db.prepare('INSERT INTO care_visits (id,patient,age,gender,service,charges,currency,notes,date,phone,diagnosis,additional,products,invoice_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+const listCareForPatient = db.prepare('SELECT * FROM care_visits WHERE patient_id=? ORDER BY date DESC,rowid DESC');
+const addCare = db.prepare('INSERT INTO care_visits (id,patient,age,gender,service,charges,currency,notes,date,phone,diagnosis,additional,products,invoice_id,patient_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+const listPatients = db.prepare('SELECT * FROM patients ORDER BY name COLLATE NOCASE');
+const findPatient = db.prepare('SELECT * FROM patients WHERE id=?');
+const addPatient = db.prepare('INSERT INTO patients VALUES (?,?,?,?,?,?,?)');
+const updateCarePatient = db.prepare('UPDATE care_visits SET patient_id=? WHERE id=?');
 
 function checkCare(input) {
   const clean = (key,max,required = true) => {
@@ -141,8 +150,47 @@ function checkCare(input) {
     additional:input.additional,notes:clean('notes',2000,false),phone:clean('phone',48,false),diagnosis:clean('diagnosis',2000,false)};
 }
 
+function checkPatient(input) {
+  const clean = (key,max,required = true) => {
+    const value = typeof input[key] === 'string' ? input[key].trim() : '';
+    if ((required && !value) || value.length > max) throw Error('Check the ' + key + ' field.');
+    return value;
+  };
+  const age = Number(input.age);
+  if (!Number.isInteger(age) || age < 0 || age > 130) throw Error('Enter age in whole years from 0 to 130.');
+  const gender = clean('gender',32);
+  if (!['Female','Male','Other','Not specified'].includes(gender)) throw Error('Select a valid gender option.');
+  return {name:clean('name',160),phone:clean('phone',48,false),age,gender,primaryCondition:clean('primaryCondition',2000,false)};
+}
+
+function migrateCarePatients() {
+  const known = new Map(listPatients.all().map(patient=>[(patient.name + '\u0000' + patient.phone).toLowerCase(),patient]));
+  for (const visit of listCare.all()) {
+    if (visit.patient_id) continue;
+    const key = (visit.patient + '\u0000' + (visit.phone || '')).toLowerCase();
+    let patient = known.get(key);
+    if (!patient) { patient = {id:randomUUID(),name:visit.patient,phone:visit.phone || '',age:visit.age,gender:visit.gender,primaryCondition:'',created:visit.date}; addPatient.run(patient.id,patient.name,patient.phone,patient.age,patient.gender,patient.primaryCondition,patient.created); known.set(key,patient); }
+    updateCarePatient.run(patient.id,visit.id);
+  }
+}
+migrateCarePatients();
+
+function patientProfiles() {
+  const workspace = JSON.parse(get.get().state);
+  return listPatients.all().map(patient => {
+    const visits = listCareForPatient.all(patient.id);
+    const unpaid = visits.reduce((sum,visit)=>{
+      const invoice = workspace.sales.find(item=>item.id === visit.invoice_id);
+      return sum + (invoice ? invoice.lines.reduce((total,line)=>total + line.qty * line.price,0) - (invoice.payments || []).reduce((total,payment)=>total + payment.amount,0) : 0);
+    },0);
+    return {...patient,visits,unpaid};
+  });
+}
+
 function createCareVisit(input) {
-  const care = checkCare(input);
+  const patient = findPatient.get(String(input.patientId || ''));
+  if (!patient) throw Error('Choose a patient before logging a visit.');
+  const care = checkCare({...input,patient:patient.name,age:patient.age,gender:patient.gender,phone:patient.phone});
   const requested = Array.isArray(input.products) ? input.products : [];
   if (requested.length > 50) throw Error('Use up to 50 products per visit.');
   const current = JSON.parse(get.get().state);
@@ -171,10 +219,10 @@ function createCareVisit(input) {
   db.exec('BEGIN IMMEDIATE');
   try {
     save.run(JSON.stringify(current));
-    addCare.run(id,care.patient,care.age,care.gender,care.service,care.charges,current.settings.currency,care.notes,today(),care.phone,care.diagnosis,care.additional,JSON.stringify(lines.filter(line=>line.product).map(({product,qty})=>({id:product,qty}))),invoice.id);
+    addCare.run(id,care.patient,care.age,care.gender,care.service,care.charges,current.settings.currency,care.notes,today(),care.phone,care.diagnosis,care.additional,JSON.stringify(lines.filter(line=>line.product).map(({product,qty})=>({id:product,qty}))),invoice.id,patient.id);
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
-  return {visits:listCare.all(),state:current};
+  return {patients:patientProfiles(),state:current};
 }
 
 const frontend = fileURLToPath(new URL('../frontend', import.meta.url));
@@ -294,7 +342,16 @@ const server = createServer(async (req,res) => {
     if (!invoice) return json(404,{error:'Invoice not found.'});
     return json(200,{path:'/verify/invoice/' + invoice.id + '/' + invoiceSignature(invoice)});
   }
-  if (req.method === 'GET' && path === '/api/care') return json(200,listCare.all());
+  if (req.method === 'GET' && path === '/api/patients') return json(200,patientProfiles());
+  if (req.method === 'POST' && path === '/api/patients') {
+    try {
+      const patient = checkPatient(await body(req,20000));
+      const id = randomUUID();
+      addPatient.run(id,patient.name,patient.phone,patient.age,patient.gender,patient.primaryCondition,today());
+      return json(201,{patient:{id,...patient},patients:patientProfiles()});
+    } catch (error) { return json(400,{error:error.message}); }
+  }
+  if (req.method === 'GET' && path === '/api/care') return json(200,patientProfiles());
   if (req.method === 'POST' && path === '/api/care') {
     try {
       const input = await body(req,20000);
