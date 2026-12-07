@@ -323,6 +323,7 @@ function billCareVisits(input) {
 
 const frontend = fileURLToPath(new URL('../frontend', import.meta.url));
 const assets = new Map([
+  ['/vac-system-kit.png',['vac-system-kit.png','image/png']],
   ['/manifest.webmanifest',['manifest.webmanifest','application/manifest+json']],
   ['/sw.js',['sw.js','text/javascript']],
   ['/icon-180.png',['icon-180.png','image/png']],
