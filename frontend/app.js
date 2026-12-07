@@ -512,7 +512,7 @@ function patientEditor(id) {
     escape(patient?.primary_condition || '') + '</textarea></label>';
   const initialVisit = patient ? '' : '<fieldset class="initial-visit"><legend>Initial home care visit</legend><p class="form-intro">Record the first clinical visit now. The patient profile and visit note will be created together.</p>' + grid(
     input('Visit date','visitDate','date',today(),'required max="' + today() + '"'),
-    input('Service provided','service','text','','required maxlength="240"'),
+    serviceSelect(),
     input('Service charges (' + escape(state.settings.currency) + ')','charges','number','','required min="0.01" step="0.01"'),
     input('Additional charges (' + escape(state.settings.currency) + ')','additional','number',0,'required min="0" step="0.01"')
   ) + '<label>Diagnosis / clinical details<textarea name="diagnosis" rows="3" maxlength="2000" placeholder="Clinical assessment for this visit"></textarea></label><label>Additional notes<textarea name="notes" rows="3" maxlength="2000" placeholder="Care notes, observations, or follow-up instructions"></textarea></label></fieldset>';
@@ -553,7 +553,7 @@ function careEditor(patientId,appointmentId = '') {
   const options = available.map(product=>'<option value="' + escape(product.id) + '">' + escape(product.name) + ' · ' + escape(product.batch || product.sku) + ' (' + product.qty + ' available)</option>').join('');
   openEditor('Log new home care visit',grid(
     input('Visit date','date','date',appointment?.date || today(),'required max="' + today() + '"'),
-    input('Service provided','service','text',appointment?.service,'required maxlength="240"'),
+    serviceSelect(appointment?.service),
     input('Service charges (' + escape(currency) + ')','charges','number','','required min="0" step="0.01"'),
     input('Additional charges (' + escape(currency) + ')','additional','number',0,'required min="0" step="0.01"')
   ) + '<label>Diagnosis / clinical details<textarea name="diagnosis" rows="3" maxlength="2000"></textarea></label><label>Additional notes<textarea name="notes" rows="3" maxlength="2000"></textarea></label>' +
@@ -660,6 +660,10 @@ document.addEventListener('change',event=>{
   }
 });
 
+function serviceSelect(selected = '') {
+  const services = ['Initial assessment','Wound dressing','VAC therapy / dressing change','VAC machine management','Post-operative care','Pressure ulcer care','Prosthetic care','General nursing visit','Other clinical service'];
+  return '<label>Service provided<select name="service" required><option value=""' + (selected ? '' : ' selected') + ' disabled>Select a service</option>' + services.map(service=>'<option value="' + escape(service) + '"' + (service === selected ? ' selected' : '') + '>' + escape(service) + '</option>').join('') + '</select></label>';
+}
 function input(label, name, type = 'text', value = '', rules = 'required') {
   return `<label>${label}<input name="${name}" type="${type}" value="${escape(value)}" ${rules}></label>`;
 }
