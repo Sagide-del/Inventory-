@@ -820,9 +820,19 @@ function addLine() {
     if (!p.expiry || p.expiry >= today()) group.qty += p.qty;
     groups.set(key,group);
   }
-  const options = [...groups.values()].map(({product:p,qty}) =>
-    `<option value="${escape(p.id)}">${escape(p.name)} · ${escape(p.sku)} · ${escape(p.unit)} (${qty} available)</option>`
-  ).join('');
+  const catalogue = [...groups.values()].sort((a,b)=>
+    String(a.product.category || 'Other').localeCompare(String(b.product.category || 'Other')) ||
+    a.product.name.localeCompare(b.product.name) || String(a.product.variant || '').localeCompare(String(b.product.variant || ''))
+  );
+  const categories = new Map();
+  for (const item of catalogue) {
+    const category = item.product.category || 'Other products';
+    if (!categories.has(category)) categories.set(category,[]);
+    categories.get(category).push(item);
+  }
+  const options = [...categories].map(([category,items]) => '<optgroup label="' + escape(category) + '">' + items.map(({product:p,qty}) =>
+    `<option value="${escape(p.id)}">${escape(p.name)}${p.variant ? ' · ' + escape(p.variant) : ''} · ${escape(p.sku)} · ${escape(p.unit)} (${qty} available)</option>`
+  ).join('') + '</optgroup>').join('');
   const row = document.createElement('div');
   row.className = 'line';
   row.innerHTML = `<label>Product<select name="product" required><option value="">Select a product</option>${options}</select></label>` +
