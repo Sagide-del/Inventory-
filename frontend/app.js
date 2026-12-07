@@ -500,7 +500,7 @@ document.addEventListener('submit',async event=>{
 
 function patientEditor(id) {
   const patient = patients.find(item=>item.id === id);
-  const fields = '<div class="patient-form-grid">' +
+  const patientFields = '<div class="patient-form-grid">' +
     input('Patient name','name','text',patient?.name,'required maxlength="160"') +
     input('Phone (optional)','phone','tel',patient?.phone,'maxlength="48"') +
     input('Email (optional)','email','email',patient?.email,'maxlength="240"') +
@@ -510,14 +510,25 @@ function patientEditor(id) {
     ).join('') + '</select></label></div>' +
     '<label class="field-full">Primary condition<textarea name="primaryCondition" rows="3" maxlength="2000" placeholder="Diagnosis or ongoing clinical condition">' +
     escape(patient?.primary_condition || '') + '</textarea></label>';
-  openEditor(patient ? 'Edit patient' : 'Add patient',fields,'Save patient',async data=>{
+  const initialVisit = patient ? '' : '<fieldset class="initial-visit"><legend>Initial home care visit</legend><p class="form-intro">Record the first clinical visit now. The patient profile and visit note will be created together.</p>' + grid(
+    input('Visit date','visitDate','date',today(),'required max="' + today() + '"'),
+    input('Service provided','service','text','','required maxlength="240"'),
+    input('Service charges (' + escape(state.settings.currency) + ')','charges','number','','required min="0.01" step="0.01"'),
+    input('Additional charges (' + escape(state.settings.currency) + ')','additional','number',0,'required min="0" step="0.01"')
+  ) + '<label>Diagnosis / clinical details<textarea name="diagnosis" rows="3" maxlength="2000" placeholder="Clinical assessment for this visit"></textarea></label><label>Additional notes<textarea name="notes" rows="3" maxlength="2000" placeholder="Care notes, observations, or follow-up instructions"></textarea></label></fieldset>';
+  openEditor(patient ? 'Edit patient' : 'Add patient & initial visit',patientFields + initialVisit,patient ? 'Save patient' : 'Save patient & visit',async data=>{
+    const values = Object.fromEntries(data);
+    if (!patient) values.initialVisit = {date:data.get('visitDate'),service:data.get('service'),charges:Math.round(Number(data.get('charges')) * 100),additional:Math.round(Number(data.get('additional')) * 100),diagnosis:data.get('diagnosis'),notes:data.get('notes'),products:[]};
     const result = await api(patient ? '/api/patients/' + encodeURIComponent(patient.id) : '/api/patients',{
       method:patient ? 'PATCH' : 'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({...Object.fromEntries(data),age:Number(data.get('age'))})
+      body:JSON.stringify({...values,age:Number(data.get('age'))})
     });
     patients = result.patients;
+    if (result.state) state = result.state;
+    if (result.schedule) { careAppointments = result.schedule; missedCare = careAppointments.filter(item=>item.status === 'missed').length; }
     selectedPatientId = result.patient.id;
+    if (!patient) page = 'Home Care';
     render();
   });
 }

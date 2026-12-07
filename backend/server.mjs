@@ -474,9 +474,15 @@ const server = createServer(async (req,res) => {
   if (req.method === 'GET' && path === '/api/patients') return json(200,patientProfiles());
   if (req.method === 'POST' && path === '/api/patients') {
     try {
-      const patient = checkPatient(await body(req,20000));
+      const input = await body(req,20000);
+      const patient = checkPatient(input);
       const id = randomUUID();
       addPatient.run(id,patient.name,patient.phone,patient.age,patient.gender,patient.primaryCondition,today(),patient.email);
+      if (input.initialVisit) {
+        const visit = input.initialVisit;
+        const result = createCareVisit({...visit,patientId:id});
+        return json(201,{...result,patient:{id,...patient}});
+      }
       return json(201,{patient:{id,...patient},patients:patientProfiles()});
     } catch (error) { return json(400,{error:error.message}); }
   }
