@@ -666,6 +666,9 @@ body{background:var(--app-bg)}
   background: #fff;
   box-shadow: 0 1px 4px #17203320;
 }
+
+/* Compact tabs within the one-step patient intake dialog. */
+.intake-tabs{display:flex;gap:4px;margin:0 0 20px;padding:4px;border:1px solid #DCE5EF;border-radius:9px;background:#F7F9FC}.intake-tabs button{flex:1;min-height:38px;padding:8px 12px;border-radius:6px;background:transparent;color:#667085;font-size:.84rem;font-weight:700}.intake-tabs button[aria-selected="true"]{background:#fff;color:#0759C9;box-shadow:0 1px 4px #17203318}.patient-intake-pane[hidden]{display:none}.patient-intake-pane .initial-visit{margin:0}.patient-intake-pane .initial-visit legend{font:700 1rem Outfit,'DM Sans',sans-serif;color:#172033}.patient-intake-pane .form-intro{margin:0 0 16px;color:#667085;font-size:.85rem}
 @media screen and (max-width: 1050px) {
   .shell > .account-menu { right: 28px; top: 19px; }
 }
