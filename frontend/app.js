@@ -1094,8 +1094,11 @@ document.addEventListener('click', event => {
   if (selected) {
     const accountMenu = $('.account-menu');
     if (accountMenu) accountMenu.open = false;
-    if (sectionFor(page) === selected) return;
-    page = selected === 'Payments' ? 'Invoices' : selected;
+    // A workspace destination can contain subtabs.  The sidebar must still
+    // take the user to its default view when they are currently on a sibling.
+    const destination = selected === 'Payments' ? 'Invoices' : selected;
+    if (page === destination) return;
+    page = destination;
     render('page');
     window.scrollTo(0,0);
     if (target.closest('.account-menu')) $('#title').focus();
