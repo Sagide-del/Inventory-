@@ -27,9 +27,17 @@ let activeSlide = 0;
 const productPicker = document.querySelector('#catalogue-product');
 
 function updateProductPicker() {
-  productPicker.replaceChildren(...slides.map((product, index) =>
-    new Option(product.querySelector('h3').textContent, String(index))
-  ));
+  const groups = new Map();
+  slides.forEach((product, index) => {
+    const category = product.dataset.category;
+    if (!groups.has(category)) {
+      const group = document.createElement('optgroup');
+      group.label = category;
+      groups.set(category, group);
+    }
+    groups.get(category).append(new Option(product.querySelector('h3').textContent, String(index)));
+  });
+  productPicker.replaceChildren(...groups.values());
   productPicker.disabled = slides.length < 2;
   showSlide(0);
 }
