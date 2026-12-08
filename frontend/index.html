@@ -3,25 +3,32 @@
 <div id="public-site" class="public-site">
 <header class="public-header">
   <a class="public-brand" href="/"><img src="/medistra-logo-original.png" alt="" width="72" height="54"><span>Medistra Therapeutics</span></a>
-  <nav aria-label="Public navigation"><a href="#about">About us</a><a href="#products">Our products</a><a href="#blog" data-open-blog>Blog</a><a href="#contact">Contact</a></nav>
+  <nav aria-label="Public navigation"><a href="#about">About us</a><a href="#services">Our services</a><a href="#products">Our products</a><a href="#blog" data-open-blog>Blog</a><a href="#contact">Contact</a></nav>
   <a href="/staff" class="public-cta" data-staff-entry>Sign in</a>
 </header>
 <main class="medistra-public-main">
  <section class="public-hero" id="home" aria-label="Featured product slideshow">
-  <div class="hero-slideshow" role="region" aria-label="Medistra products and home care">
-   <figure data-hero-slide><img src="/vac-system-kit.png" alt="VAC wound therapy system and supplies"><figcaption><a href="#products">Advanced wound care</a></figcaption></figure>
-   <figure data-hero-slide hidden><img src="/catalogue-portable-doppler.jpeg" alt="Portable colour Doppler ultrasound scanner"><figcaption><a href="#products">Diagnostic equipment</a></figcaption></figure>
-   <figure data-hero-slide hidden><img src="/catalogue-myoelectric.jpeg" alt="Myoelectric hand prosthesis"><figcaption><a href="#products">Prosthetic equipment</a></figcaption></figure>
+  <div class="hero-slideshow" role="region" aria-label="Featured Medistra products">
+   <figure data-hero-slide><img src="/vac-system-kit.png" alt="VAC wound therapy system and supplies"></figure>
+   <figure data-hero-slide hidden><img src="/catalogue-portable-doppler.jpeg" alt="Portable colour Doppler ultrasound scanner"></figure>
+   <figure data-hero-slide hidden><img src="/catalogue-myoelectric.jpeg" alt="Myoelectric hand prosthesis"></figure>
    <div class="hero-slide-controls" hidden>
     <button type="button" id="hero-previous" aria-label="Previous homepage slide">‹</button>
-    <span id="hero-slide-status" aria-live="off">1 of 3 · Advanced wound care</span>
-    <button type="button" id="hero-play">Pause</button>
     <button type="button" id="hero-next" aria-label="Next homepage slide">›</button>
    </div>
   </div>
  </section>
- <section class="public-services" id="about"><h2>About us</h2><div class="about-copy" id="services"><p>Medistra Therapeutics Ltd is an Eldoret-based medical supplier. Our catalogue brings together wound care equipment and dressings, diagnostic equipment and prosthetic components for clinics, facilities and care teams.</p><p>For equipment enquiries, share the item name, quantity and any model or size requirements so we can discuss availability and prepare a quote. Patients and caregivers can also contact us about arranging home-based wound care or a nursing assessment in Eldoret.</p></div><div class="public-service-grid"><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="2" y="8" width="20" height="8" rx="4"/><path d="M8 8v8m8-8v8m-5-5h.01m2 2h.01"/></g></svg><h3>Advanced Wound Care</h3><p>VAC therapy equipment, dressings and skin substitutes.</p></article><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h14V10m-7 1v7m-3.5-3.5h7"/></svg><h3>Home-Based Care</h3><p>Enquire about nursing visits, assessments and wound care at home.</p></article><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M6 12h3l2-3 2 6 2-3h3M9 21h6m-3-2v2"/></svg><h3>Medical Equipment</h3><p>Equipment enquiries, consumables and prosthetics.</p></article></div></section>
- <section class="public-home-care" id="home-care"><div><h2>Home-Based Care</h2><p>Tell us what kind of visit you need and when you’re available. Contact Medistra to discuss scheduling in Eldoret.</p></div><button class="public-cta" type="button" id="open-visit" aria-haspopup="dialog">Request a home visit</button></section>
+ <section class="public-services" id="about"><h2>About us</h2><div class="about-copy"><p>Medistra Therapeutics Ltd is an Eldoret-based medical supplier. Our catalogue brings together wound care equipment and dressings, diagnostic equipment and prosthetic components for clinics, facilities and care teams.</p><p>For equipment enquiries, share the item name, quantity and any model or size requirements so we can discuss availability and prepare a quote. Patients and caregivers can also contact us about arranging home-based wound care or a nursing assessment in Eldoret.</p></div></section>
+ <section class="public-services services-overview" id="services"><h2>Our services</h2><div class="public-service-grid"><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="2" y="8" width="20" height="8" rx="4"/><path d="M8 8v8m8-8v8m-5-5h.01m2 2h.01"/></g></svg><h3>Advanced Wound Care</h3><p>VAC therapy equipment, dressings and skin substitutes.</p><a href="#products">Browse wound care products</a></article><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h14V10m-7 1v7m-3.5-3.5h7"/></svg><h3>Home-Based Care</h3><p>Enquire about nursing visits, assessments and wound care at home.</p><a href="#home-care">Explore home-based care</a></article><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M6 12h3l2-3 2 6 2-3h3M9 21h6m-3-2v2"/></svg><h3>Medical Equipment</h3><p>Equipment enquiries, consumables and prosthetics.</p></article></div></section>
+ <section class="public-home-care" id="home-care" aria-labelledby="home-care-title">
+  <div class="home-care-copy">
+   <p class="public-eyebrow">Home visits in Eldoret</p>
+   <h2 id="home-care-title">Home-based care</h2>
+   <p>Contact Medistra about wound care and nursing assessments at home. Share the type of visit you need and your preferred date so we can discuss availability.</p>
+   <button class="public-cta" type="button" id="open-visit" aria-haspopup="dialog">Request a home visit</button>
+  </div>
+  <figure class="home-care-photo"><img src="/home-visit-stock.webp" alt="Caregiver supporting an older adult at home" loading="lazy"><figcaption>Illustrative stock photo</figcaption></figure>
+ </section>
   <section class="public-catalogue" id="products" aria-labelledby="catalogue-title">
     <div class="public-catalogue-heading">
       <div><p class="public-eyebrow">Product catalogue</p><h2 id="catalogue-title">Our products</h2></div>

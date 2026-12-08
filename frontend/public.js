@@ -91,41 +91,32 @@ let heroIndex = 0;
 function moveHero(direction) {
   heroIndex = (heroIndex + direction + heroSlides.length) % heroSlides.length;
   heroSlides.forEach((slide, index) => { slide.hidden = index !== heroIndex; });
-  const label = heroSlides[heroIndex].querySelector('figcaption a').textContent;
-  document.querySelector('#hero-slide-status').textContent = `${heroIndex + 1} of ${heroSlides.length} · ${label}`;
+
 }
-document.querySelector('#hero-previous').addEventListener('click', () => moveHero(-1));
-document.querySelector('#hero-next').addEventListener('click', () => moveHero(1));
+document.querySelector('#hero-previous').addEventListener('click', () => { stopHero(); moveHero(-1); });
+document.querySelector('#hero-next').addEventListener('click', () => { stopHero(); moveHero(1); });
 document.querySelector('.hero-slide-controls').hidden = false;
 
 const visitDrawer = document.querySelector('#visit-drawer');
 document.querySelector('#open-visit').addEventListener('click', () => visitDrawer.showModal());
 
 const hero = document.querySelector('.hero-slideshow');
-const heroPlay = document.querySelector('#hero-play');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let heroPlaying = !reducedMotion.matches;
 let heroTimer;
-function updateHeroPlayback() {
+function stopHero() {
   clearInterval(heroTimer);
-  heroPlay.textContent = heroPlaying ? 'Pause' : 'Play';
-  document.querySelector('#hero-slide-status').setAttribute('aria-live', heroPlaying ? 'off' : 'polite');
-  if (heroPlaying && !document.hidden) heroTimer = setInterval(() => moveHero(1), 5000);
 }
-heroPlay.addEventListener('click', () => {
-  heroPlaying = !heroPlaying;
-  updateHeroPlayback();
-});
-hero.addEventListener('focusin', event => {
-  if (event.target === heroPlay) return;
-  heroPlaying = false;
-  updateHeroPlayback();
-});
+
+if (!reducedMotion.matches) {
+  let remaining = heroSlides.length;
+  heroTimer = setInterval(() => {
+    if (document.hidden) return;
+    moveHero(1);
+    if (--remaining === 0) stopHero();
+  }, 5000);
+}
+hero.addEventListener('focusin', stopHero);
+hero.addEventListener('pointerdown', stopHero);
 reducedMotion.addEventListener('change', () => {
-  if (reducedMotion.matches) {
-    heroPlaying = false;
-    updateHeroPlayback();
-  }
+  if (reducedMotion.matches) stopHero();
 });
-document.addEventListener('visibilitychange', updateHeroPlayback);
-updateHeroPlayback();
