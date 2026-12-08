@@ -122,3 +122,9 @@ hero.addEventListener('pointerdown', stopHero);
 reducedMotion.addEventListener('change', () => {
   if (reducedMotion.matches) stopHero();
 });
+
+const privacy = document.querySelector('#privacy');
+document.querySelector('#open-privacy').addEventListener('click', event => {
+  event.preventDefault();
+  privacy.showModal();
+});

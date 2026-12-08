@@ -250,3 +250,20 @@
   background-color:#fff;
   color:#183852;
 }
+
+.medistra-footer {
+  padding:clamp(28px,5vw,66px) max(clamp(20px,5vw,76px),calc((100% - 1320px)/2)) 88px;
+  background:#102d49;
+  color:#e9f1f8;
+}
+.medistra-footer-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.7fr) minmax(0,1.2fr); gap:26px; }
+.medistra-footer-identity img { display:block; object-fit:contain; background:white; border-radius:6px; margin-bottom:10px; }
+.medistra-footer h2,.medistra-footer h3 { color:white; font:700 1rem/1.35 "DM Sans",sans-serif; margin:0 0 10px; }
+.medistra-footer p,.medistra-footer address { margin:0; font-style:normal; }
+.medistra-footer nav,.medistra-footer address { display:grid; align-content:start; justify-items:start; gap:8px; }
+.medistra-footer a { color:#e9f1f8; overflow-wrap:anywhere; text-underline-offset:3px; }
+.medistra-footer a:hover { color:white; }
+.medistra-footer-base { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid #617485; margin-top:26px; padding-top:16px; }
+#privacy { position:fixed; inset:0; margin:auto; width:min(620px,calc(100% - 24px)); max-height:calc(100dvh - 24px); padding:24px; overflow:auto; color:#142a3d; overflow-wrap:anywhere; }
+#privacy h2 { padding-right:44px; }
+@media (max-width:720px) { .medistra-footer-grid { grid-template-columns:minmax(0,1fr); } }
