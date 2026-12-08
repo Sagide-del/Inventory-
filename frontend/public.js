@@ -24,18 +24,21 @@ const filters = [...document.querySelectorAll('[data-public-filter]')];
 
 let slides = products;
 let activeSlide = 0;
-const slideStatus = document.querySelector('#public-search-status');
-const previous = document.querySelector('#catalogue-prev');
-const next = document.querySelector('#catalogue-next');
+const productPicker = document.querySelector('#catalogue-product');
+
+function updateProductPicker() {
+  productPicker.replaceChildren(...slides.map((product, index) =>
+    new Option(product.querySelector('h3').textContent, String(index))
+  ));
+  productPicker.disabled = slides.length < 2;
+  showSlide(0);
+}
 
 function showSlide(index) {
   activeSlide = slides.length ? (index + slides.length) % slides.length : 0;
   const current = slides[activeSlide];
   for (const product of products) product.hidden = product !== current;
-  slideStatus.textContent = current
-    ? `${activeSlide + 1} of ${slides.length} · ${current.querySelector('h3').textContent}`
-    : 'No products in this category.';
-  previous.disabled = next.disabled = slides.length < 2;
+  productPicker.value = String(activeSlide);
 }
 
 for (const filter of filters) {
@@ -47,18 +50,17 @@ for (const filter of filters) {
       item.classList.toggle('is-active', item === filter);
       item.setAttribute('aria-pressed', String(item === filter));
     }
-    showSlide(0);
+    updateProductPicker();
   });
 }
 
-previous.addEventListener('click', () => showSlide(activeSlide - 1));
-next.addEventListener('click', () => showSlide(activeSlide + 1));
+productPicker.addEventListener('change', () => showSlide(Number(productPicker.value)));
 catalogue.addEventListener('keydown', event => {
   if (event.target !== catalogue || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
   event.preventDefault();
   showSlide(activeSlide + (event.key === 'ArrowRight' ? 1 : -1));
 });
-showSlide(0);
+updateProductPicker();
 
 const quoteDrawer = document.querySelector('#quote-drawer');
 const equipment = quoteDrawer.querySelector('select');

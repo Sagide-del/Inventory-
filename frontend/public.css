@@ -238,3 +238,15 @@
   .public-site .product-media-dark img { background:linear-gradient(90deg,var(--product-image-surface) 94%,var(--product-image-edge)); }
   .public-site .product-media-dark > div { padding:40px; }
 }
+
+.public-site .public-catalogue-heading { display:block; margin-bottom:14px; }
+.public-site .public-catalogue-tools { flex-wrap:wrap; gap:10px; }
+#catalogue-product {
+  width:min(100%,290px);
+  min-height:44px;
+  margin:0;
+  border:1px solid #c9dae5;
+  border-radius:8px;
+  background-color:#fff;
+  color:#183852;
+}
