@@ -2,6 +2,7 @@
 <body>
 <div id="public-site" class="public-site">
 <header class="public-header">
+  <button type="button" class="public-cta catalogue-menu-trigger" aria-haspopup="dialog" aria-controls="catalogue-menu">☰ <span>Categories</span></button>
   <a class="public-brand" href="/"><img src="/medistra-logo-original.png" alt="" width="72" height="54"><span>Medistra Therapeutics</span></a>
   <nav aria-label="Public navigation"><a href="#about">About us</a><a href="#services">Our services</a><a href="#products">Our products</a><a href="#blog" data-open-blog>Blog</a><a href="#contact">Contact</a></nav>
   <a href="/staff" class="public-cta" data-staff-entry>Sign in</a>
@@ -31,9 +32,8 @@
   <figure class="home-care-photo"><img src="/home-visit-stock.webp" alt="Caregiver supporting an older adult at home" loading="lazy"><figcaption>Illustrative stock photo</figcaption></figure>
  </section>
   <section class="public-catalogue" id="products" aria-labelledby="catalogue-title">
-    <div class="public-catalogue-heading"><h2 id="catalogue-title">Our products</h2></div>
+    <div class="public-catalogue-heading"><h2 id="catalogue-title" tabindex="-1">Our products</h2></div>
     <div class="catalogue-browser">
-    <button type="button" class="public-cta catalogue-menu-trigger" aria-haspopup="dialog" aria-controls="catalogue-menu">☰ <span>Categories</span></button>
     <div class="public-product-tabs catalogue-desktop" role="group" aria-label="Filter products"><button type="button" class="is-active" data-public-filter="all">All products</button><button type="button" data-public-filter="Wound care">Wound care</button><button type="button" data-public-filter="Prosthetics">Prosthetics</button><button type="button" data-public-filter="Diagnostics">Diagnostics</button><button type="button" data-public-filter="Orthopaedics">Orthopaedics</button></div>
     <dialog id="catalogue-menu" aria-labelledby="catalogue-menu-title">
       <header><h3 id="catalogue-menu-title">Product categories</h3><button type="button" aria-label="Close categories" data-close-panel>×</button></header>

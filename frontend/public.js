@@ -45,7 +45,12 @@ for (const filter of filters) {
     filterProducts(filter.dataset.publicFilter);
     categoryTrigger.querySelector('span').textContent = filter.dataset.publicFilter === 'all'
       ? 'Categories' : filter.textContent;
-    if (categoryMenu.open) categoryMenu.close();
+    if (categoryMenu.open) {
+      categoryMenu.close();
+      const heading = document.querySelector('#catalogue-title');
+      heading.focus({preventScroll:true});
+      heading.scrollIntoView({block:'start'});
+    }
   });
 }
 filterProducts('all');
