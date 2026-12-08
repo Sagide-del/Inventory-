@@ -214,3 +214,27 @@
 @media (min-width:800px) {
   .public-site .public-home-care { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
 }
+
+/* Opt in on catalogue cards with dark photos. Override the surface to match the asset. */
+.public-site .public-product-grid .product-media-dark {
+  --product-image-surface:#111;
+  --product-image-edge:#262626;
+}
+.public-site .product-media-dark img {
+  display:block;
+  height:100%;
+  min-height:clamp(220px,38vw,370px);
+  max-height:460px;
+  object-fit:contain;
+  object-position:center;
+  background:var(--product-image-surface);
+  filter:contrast(1.05) brightness(1.05);
+}
+.public-site .product-media-dark > div { padding:24px; background:#fff; }
+.public-site .product-media-dark h3 { font-size:2rem; text-wrap:balance; }
+.public-site .product-media-dark > div > p:not(.public-product-category) { color:#475569; }
+@media (min-width:800px) {
+  .public-site .public-product-grid .product-media-dark { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .public-site .product-media-dark img { background:linear-gradient(90deg,var(--product-image-surface) 94%,var(--product-image-edge)); }
+  .public-site .product-media-dark > div { padding:40px; }
+}
