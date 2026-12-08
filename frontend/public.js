@@ -44,3 +44,28 @@ function moveCatalogue(direction) {
 }
 document.querySelector('#catalogue-prev').addEventListener('click', () => moveCatalogue(-1));
 document.querySelector('#catalogue-next').addEventListener('click', () => moveCatalogue(1));
+
+const quoteDrawer = document.querySelector('#quote-drawer');
+const equipment = quoteDrawer.querySelector('select');
+for (const trigger of document.querySelectorAll('[data-open-quote]')) {
+  trigger.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const product = trigger.closest('[data-public-product]')?.querySelector('h3')?.textContent.trim();
+    if (product) {
+      if (!Array.from(equipment.options).some(option => option.value === product)) {
+        equipment.add(new Option(product, product));
+      }
+      equipment.value = product;
+    }
+    quoteDrawer.showModal();
+  });
+}
+const blog = document.querySelector('#blog');
+document.querySelector('[data-open-blog]').addEventListener('click', event => {
+  event.preventDefault();
+  blog.showModal();
+});
+for (const close of document.querySelectorAll('[data-close-panel]')) {
+  close.addEventListener('click', () => close.closest('dialog').close());
+}

@@ -76,3 +76,20 @@
   .public-header .public-brand img { width:48px; height:40px; }
   .public-header nav { justify-content:flex-start; }
 }
+
+.public-site .public-hero { grid-template-columns:minmax(0,1fr); }
+.public-site .public-hero-copy { max-width:700px; }
+.public-site .public-hero h1 { max-width:19ch; }
+.public-site .public-contact { padding-block:40px 92px; }
+.public-site .public-contact .public-contact-card { background:#fff; color:#142a3d; border-color:#dce5eb; }
+.public-site .public-contact-card small { color:#475569; }
+.public-site .public-contact-card .contact-icon { background:#eff6ff; color:#20543f; }
+.public-site .quote-edge { position:fixed; right:0; bottom:calc(20px + env(safe-area-inset-bottom)); z-index:7; border-radius:9px 0 0 9px; box-shadow:0 4px 16px #132c4650; }
+#quote-drawer,#blog { color:#142a3d; max-height:calc(100dvh - 24px); overflow:auto; }
+#quote-drawer { position:fixed; inset:0 0 0 auto; margin:auto 0; width:min(440px,calc(100% - 16px)); max-width:none; border-radius:12px 0 0 12px; }
+#quote-drawer .public-form { padding:26px 20px; box-shadow:none; }
+#quote-title { padding-right:44px; }
+#blog { position:fixed; inset:0; margin:auto; width:min(1100px,calc(100% - 24px)); max-width:none; }
+#blog .public-journal { padding:24px; }
+#blog-title { padding-right:44px; }
+.public-panel-close { position:absolute; top:8px; right:8px; z-index:1; width:44px; min-height:44px; padding:0; background:#eef3f6; color:#142a3d; font-size:1.4rem; }
