@@ -51,3 +51,28 @@
 .public-site .public-carousel-controls button { width:44px; height:44px; border-radius:50%; color:#142a3d; background:white; border:1px solid #cbd5e1; }
 .public-site .public-carousel-controls button:hover { background:#e4efe9; }
 .public-site .public-nav { background:#173348; }
+
+.public-header .public-brand img { width:72px; height:54px; object-fit:contain; }
+.public-header .public-brand { font-size:clamp(.95rem,1.7vw,1.25rem); color:#142a3d; }
+.public-header nav { justify-content:center; }
+.public-site .public-service-grid .public-icon { width:30px; height:30px; }
+.public-site .public-contact { background:#142e43; color:white; }
+.public-contact .contact-intro p { color:#d5e4e9; margin-bottom:16px; }
+.public-site .public-contact-grid { grid-template-columns:1fr; }
+.public-site .public-contact-card { color:#142a3d; }
+.journal-layout article { padding:0; overflow:hidden; }
+.journal-layout img { display:block; margin:0; border-radius:0; }
+.journal-copy { padding:18px; }
+.journal-copy details { margin-top:14px; }
+.journal-copy summary { cursor:pointer; color:#20543f; font-weight:750; }
+.journal-copy h4 { margin:14px 0 0; }
+.journal-layout { align-items:start; }
+@media (min-width:800px) {
+  .public-site .public-contact { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); align-items:center; gap:36px; }
+  .journal-layout > div article { display:grid; grid-template-columns:32% minmax(0,1fr); }
+  .journal-layout > div article img { height:100%; aspect-ratio:auto; }
+}
+@media (max-width:700px) {
+  .public-header .public-brand img { width:48px; height:40px; }
+  .public-header nav { justify-content:flex-start; }
+}

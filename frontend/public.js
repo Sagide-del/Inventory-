@@ -17,3 +17,30 @@ for (const form of document.querySelectorAll('[data-whatsapp]')) {
     window.location.assign(url.href);
   });
 }
+
+const catalogue = document.querySelector('#public-product-grid');
+const products = [...catalogue.querySelectorAll('[data-public-product]')];
+const filters = [...document.querySelectorAll('[data-public-filter]')];
+
+for (const filter of filters) {
+  filter.setAttribute('aria-pressed', String(filter.dataset.publicFilter === 'all'));
+  filter.addEventListener('click', () => {
+    const category = filter.dataset.publicFilter;
+    for (const product of products) product.hidden = category !== 'all' && product.dataset.category !== category;
+    for (const item of filters) {
+      item.classList.toggle('is-active', item === filter);
+      item.setAttribute('aria-pressed', String(item === filter));
+    }
+    catalogue.scrollLeft = 0;
+  });
+}
+
+function moveCatalogue(direction) {
+  const max = catalogue.scrollWidth - catalogue.clientWidth;
+  const left = direction > 0 && catalogue.scrollLeft >= max - 2 ? 0 :
+    direction < 0 && catalogue.scrollLeft <= 2 ? max :
+    catalogue.scrollLeft + direction * catalogue.clientWidth;
+  catalogue.scrollTo({left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+}
+document.querySelector('#catalogue-prev').addEventListener('click', () => moveCatalogue(-1));
+document.querySelector('#catalogue-next').addEventListener('click', () => moveCatalogue(1));
