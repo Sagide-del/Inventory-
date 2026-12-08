@@ -1,0 +1,53 @@
+.public-site { --public-ink:#142a3d; --public-blue:#28634f; color:var(--public-ink); background:#fff; font-family:"DM Sans",system-ui,sans-serif; }
+.public-header { border-bottom:1px solid #e2e8f0; }
+.public-header .public-brand { gap:8px; letter-spacing:-.025em; }
+.public-site .public-cta { border-radius:8px; }
+.public-site .public-cta:hover { background:#1e4c3c; }
+.public-site h1,.medistra-public-main h2,.public-contact h2 { font-family:Georgia,serif; font-weight:600; }
+.public-hero,.public-home-care { display:grid; grid-template-columns:minmax(0,1fr); gap:28px; padding-block:42px; }
+.public-hero { background:linear-gradient(105deg,#102633ed,#102633a6),url("/clinic.webp") center/cover; color:white; }
+.public-hero h1 { max-width:14ch; }
+.public-hero .public-eyebrow { color:#c5e1d6; }
+.public-hero .public-hero-copy > p:not(.public-eyebrow),.public-home-care > div > p { color:#e0ebee; max-width:48ch; line-height:1.65; }
+.public-home-care,.public-catalogue,.public-journal { padding-inline:max(clamp(20px,5vw,76px),calc((100% - 1320px)/2)); }
+.public-home-care { background:#142e43; color:white; align-items:start; }
+.public-home-care > div > h2 { font-size:clamp(2rem,4vw,3.5rem); margin:0; }
+.public-form { min-width:0; width:100%; padding:clamp(16px,3vw,28px); border-radius:8px; background:white; color:var(--public-ink); box-shadow:0 4px 6px #00000012; }
+.public-form h2 { font-size:1.55rem; margin:0 0 16px; }
+.public-fields { display:grid; gap:12px; margin-bottom:15px; }
+.public-fields label { min-width:0; font-size:.86rem; font-weight:650; }
+.public-fields :is(input,select,textarea) { min-height:44px; min-width:0; width:100%; margin:0; font-size:16px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#142a3d; }
+.public-fields select { appearance:none; padding-right:34px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2328634f' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") right 10px center/16px no-repeat; }
+.public-fields select:invalid { color:#536573; }
+.form-wide { grid-column:1/-1; }
+.public-form button { width:100%; }
+.public-form-note { font-size:.75rem; color:#475569; line-height:1.45; margin:9px 0 0; }
+.public-icon { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+.public-services,.public-journal { background:#f7f9fa; }
+.public-service-grid article { border-radius:8px; border:1px solid #e2e8f0; box-shadow:0 4px 6px #0000000d; }
+.public-service-grid .public-icon { color:#28634f; margin-bottom:12px; }
+.public-catalogue,.public-journal { padding-block:44px; }
+.journal-layout,.journal-layout > div { display:grid; gap:14px; }
+.journal-layout { margin-top:16px; }
+.journal-layout article { padding:16px; border:1px solid #e2e8f0; border-radius:8px; background:#fff; }
+.journal-layout img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:5px; margin-bottom:12px; }
+.journal-layout p { margin:8px 0 0; line-height:1.55; }
+.photo-credit { display:block; margin-top:12px; color:#475569; }
+.public-map { display:block; width:100%; height:260px; margin-top:18px; border:1px solid #e2e8f0; border-radius:8px; }
+.public-map-link { display:inline-block; margin-top:10px; }
+@media (min-width:520px) {
+  .public-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (min-width:800px) {
+  .public-hero,.public-home-care { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); align-items:center; gap:clamp(26px,6vw,90px); padding-block:72px; }
+  .journal-layout { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
+  .journal-layout > div article img { aspect-ratio:3/1; }
+}
+
+.public-site .public-product-card { border:1px solid #e2e8f0; border-radius:8px; background:#f7f9fa; }
+.public-site .public-product-card img { background:white; object-fit:contain; }
+.public-site .public-product-card a { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:7px 10px; border:1px solid #28634f; border-radius:8px; color:#20543f; }
+.public-site .public-product-card a:hover { background:#e4efe9; }
+.public-site .public-carousel-controls button { width:44px; height:44px; border-radius:50%; color:#142a3d; background:white; border:1px solid #cbd5e1; }
+.public-site .public-carousel-controls button:hover { background:#e4efe9; }
+.public-site .public-nav { background:#173348; }
