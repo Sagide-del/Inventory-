@@ -267,3 +267,6 @@
 #privacy { position:fixed; inset:0; margin:auto; width:min(620px,calc(100% - 24px)); max-height:calc(100dvh - 24px); padding:24px; overflow:auto; color:#142a3d; overflow-wrap:anywhere; }
 #privacy h2 { padding-right:44px; }
 @media (max-width:720px) { .medistra-footer-grid { grid-template-columns:minmax(0,1fr); } }
+
+.public-site .public-product-grid .public-product-text { grid-template-columns:minmax(0,1fr); }
+.public-site .public-product-text > div { min-height:220px; display:grid; align-content:center; justify-items:start; }
