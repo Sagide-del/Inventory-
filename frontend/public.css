@@ -93,3 +93,49 @@
 #blog .public-journal { padding:24px; }
 #blog-title { padding-right:44px; }
 .public-panel-close { position:absolute; top:8px; right:8px; z-index:1; width:44px; min-height:44px; padding:0; background:#eef3f6; color:#142a3d; font-size:1.4rem; }
+
+.public-site {
+  --public-ink:#102d49;
+  --public-blue:#07539b;
+  --public-green:#16734a;
+  --public-pale:#e2f3e9;
+}
+.public-site .public-header .public-brand { color:var(--public-ink); }
+.public-site .public-cta { background:var(--public-blue); }
+.public-site .public-cta:hover { background:#083c72; }
+.public-site .public-hero {
+  background:linear-gradient(90deg,#0e2946f5,#1037569e),url('/clinic.webp') center/cover;
+  padding-block:clamp(48px,8vw,110px);
+}
+.public-site .public-service-grid .public-icon,
+.public-site .public-product-category { color:var(--public-green); }
+.public-site .public-home-care,.public-site .public-contact { background:var(--public-ink); }
+.public-site .public-catalogue {
+  background:radial-gradient(ellipse at 100% 100%,var(--public-pale),transparent 62%),
+    radial-gradient(ellipse at 95% 0%,#dcecf9,transparent 58%),#f9faf6;
+}
+.public-site .public-product-grid { display:block; overflow:visible; }
+.public-site .public-product-grid .public-product-card {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:0;
+  overflow:hidden;
+  background:white;
+  box-shadow:0 10px 24px #102d4910;
+}
+.public-site .public-product-card img {
+  width:100%;
+  height:clamp(210px,38vw,370px);
+  object-fit:contain;
+  padding:12px;
+  background:#f5f9fc;
+}
+.public-site .public-product-card > div { padding:clamp(18px,4vw,48px); align-self:center; }
+.public-site .public-product-card h3 { font:600 clamp(1.5rem,3vw,2.55rem)/1.14 Georgia,serif; color:var(--public-ink); }
+.public-site .public-product-card a { color:var(--public-green); border-color:var(--public-green); }
+.public-site .public-carousel-controls button:disabled { opacity:.45; cursor:default; }
+.public-site .public-product-tabs button.is-active { background:var(--public-blue); color:white; border-color:var(--public-blue); }
+.public-site .public-search-status { color:#3b5266; }
+@media (min-width:800px) {
+  .public-site .public-product-grid .public-product-card { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); }
+}

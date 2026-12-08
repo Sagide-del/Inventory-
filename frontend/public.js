@@ -22,28 +22,43 @@ const catalogue = document.querySelector('#public-product-grid');
 const products = [...catalogue.querySelectorAll('[data-public-product]')];
 const filters = [...document.querySelectorAll('[data-public-filter]')];
 
+let slides = products;
+let activeSlide = 0;
+const slideStatus = document.querySelector('#public-search-status');
+const previous = document.querySelector('#catalogue-prev');
+const next = document.querySelector('#catalogue-next');
+
+function showSlide(index) {
+  activeSlide = slides.length ? (index + slides.length) % slides.length : 0;
+  const current = slides[activeSlide];
+  for (const product of products) product.hidden = product !== current;
+  slideStatus.textContent = current
+    ? `${activeSlide + 1} of ${slides.length} · ${current.querySelector('h3').textContent}`
+    : 'No products in this category.';
+  previous.disabled = next.disabled = slides.length < 2;
+}
+
 for (const filter of filters) {
   filter.setAttribute('aria-pressed', String(filter.dataset.publicFilter === 'all'));
   filter.addEventListener('click', () => {
     const category = filter.dataset.publicFilter;
-    for (const product of products) product.hidden = category !== 'all' && product.dataset.category !== category;
+    slides = products.filter(product => category === 'all' || product.dataset.category === category);
     for (const item of filters) {
       item.classList.toggle('is-active', item === filter);
       item.setAttribute('aria-pressed', String(item === filter));
     }
-    catalogue.scrollLeft = 0;
+    showSlide(0);
   });
 }
 
-function moveCatalogue(direction) {
-  const max = catalogue.scrollWidth - catalogue.clientWidth;
-  const left = direction > 0 && catalogue.scrollLeft >= max - 2 ? 0 :
-    direction < 0 && catalogue.scrollLeft <= 2 ? max :
-    catalogue.scrollLeft + direction * catalogue.clientWidth;
-  catalogue.scrollTo({left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
-}
-document.querySelector('#catalogue-prev').addEventListener('click', () => moveCatalogue(-1));
-document.querySelector('#catalogue-next').addEventListener('click', () => moveCatalogue(1));
+previous.addEventListener('click', () => showSlide(activeSlide - 1));
+next.addEventListener('click', () => showSlide(activeSlide + 1));
+catalogue.addEventListener('keydown', event => {
+  if (event.target !== catalogue || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  showSlide(activeSlide + (event.key === 'ArrowRight' ? 1 : -1));
+});
+showSlide(0);
 
 const quoteDrawer = document.querySelector('#quote-drawer');
 const equipment = quoteDrawer.querySelector('select');
