@@ -1,26 +1,29 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0056D2"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><title>Medistra Therapeutics | Wound Care, Home Care &amp; Medical Equipment in Eldoret</title><link rel="stylesheet" href="style.css">
 <body>
 <div id="public-site" class="public-site">
+<div class="public-topbar"><span>Serving Eldoret and the surrounding region</span><span><a href="tel:+254716548182">0716 548 182</a><a href="mailto:medistratherapheuticsltd@gmail.com">medistratherapheuticsltd@gmail.com</a></span></div>
 <header class="public-header">
-  <a class="public-brand" href="/"><img src="/medistra-logo-original.png" alt="" width="48" height="36"><span>Medistra Therapeutics</span></a>
-  <nav aria-label="Public navigation"><a href="#services">Our Services</a><a href="#home-care">Home Care</a><a href="#products">Products</a><a href="#contact">Contact</a></nav>
+  <a class="public-brand" href="/"><img src="/medistra-logo-original.png" alt="" width="52" height="40"><span>Medistra <b>Therapeutics</b></span></a>
+  <form class="public-search" role="search"><label class="visually-hidden" for="public-product-search">Search catalogue</label><input id="public-product-search" type="search" placeholder="Search medical equipment and prosthetic supplies"><button type="submit" aria-label="Search catalogue">⌕</button></form>
   <a href="/staff" class="public-staff-link" data-staff-entry>Staff sign in</a>
 </header>
+<nav class="public-nav" aria-label="Catalogue navigation"><a href="#services">Care services</a><a href="#products" data-public-filter="all">All products</a><a href="#products" data-public-filter="Wound care">Wound care</a><a href="#products" data-public-filter="Prosthetics">Prosthetics</a><a href="#products" data-public-filter="Diagnostics">Diagnostics</a><a href="#contact">Contact</a></nav>
 <main>
   <section class="public-hero" aria-labelledby="public-title">
     <div class="public-hero-copy">
-      <p class="public-eyebrow">Medistra Therapeutics Ltd</p>
-      <h1 id="public-title">Advanced Wound Care &amp; Home Based Care, delivered with precision.</h1>
-      <p>Dealers in Non-Pharm Consumables, Medical Equipment, and Prosthetics. We bring clinical excellence directly to you.</p>
-      <div class="public-action"><a href="#products" class="public-cta">View product catalogue <span aria-hidden="true">↓</span></a></div>
+      <p class="public-eyebrow">Clinical supplies · Eldoret</p>
+      <h1 id="public-title">Care equipment and clinical support, selected for better outcomes.</h1>
+      <p>Medistra supplies wound-care consumables, prosthetic components, diagnostic equipment, and home-based care services. Tell us what you need and we’ll prepare a tailored proforma.</p>
+      <div class="public-hero-actions"><a href="#products" class="public-cta">Explore products <span aria-hidden="true">→</span></a><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20make%20an%20enquiry." target="_blank" rel="noopener" class="public-outline-cta">WhatsApp us</a></div>
     </div>
     <figure class="public-equipment">
       <img class="public-hero-image" src="/vac-system-kit.png" width="800" height="800" alt="VAC therapy system and wound-care supplies">
-      <figcaption>VAC wound therapy system and wound-care supplies</figcaption>
+      <figcaption><strong>VAC wound therapy system</strong><span>Equipment and consumables available on request</span></figcaption>
     </figure>
   </section>
+  <section class="public-category-strip" aria-label="Product categories"><a href="#products" data-public-filter="Wound care"><span>01</span><strong>Wound care</strong><small>VAC systems, dressings &amp; consumables</small></a><a href="#products" data-public-filter="Prosthetics"><span>02</span><strong>Prosthetics</strong><small>Components &amp; upper-limb systems</small></a><a href="#products" data-public-filter="Diagnostics"><span>03</span><strong>Diagnostics</strong><small>Portable and clinical imaging equipment</small></a></section>
   <section class="public-services" id="services">
-    <h2>Our services</h2>
+    <div class="public-section-heading"><div><p class="public-eyebrow">What we do</p><h2>Care beyond the catalogue</h2></div><p>Practical care support alongside quality medical products and equipment.</p></div>
     <div class="public-service-grid">
       <article><h3>Advanced Wound Care</h3><p>VAC therapy, wound dressings, and skin substitutes.</p></article>
       <article id="home-care"><h3>Home Based Care</h3><p>Nursing visits, clinical assessment, and wound management in the comfort of your home.</p></article>
@@ -29,33 +32,55 @@
   </section>
   <section class="public-catalogue" id="products" aria-labelledby="catalogue-title">
     <div class="public-catalogue-heading">
-      <div><p class="public-eyebrow">Product catalogue</p><h2 id="catalogue-title">Clinical equipment &amp; prosthetic supplies</h2></div>
-      <p>Tell us the item and configuration you need. We will confirm availability and prepare a proforma invoice—there is no online checkout.</p>
+      <div><p class="public-eyebrow">Product catalogue</p><h2 id="catalogue-title">Equipment and supplies</h2></div>
+      <p>Choose a product area, then contact Medistra for availability and a proforma invoice. No online checkout or public prices.</p>
     </div>
-    <div class="public-product-grid">
-      <article class="public-product-card">
+    <div class="public-product-tabs" role="group" aria-label="Filter products"><button type="button" class="is-active" data-public-filter="all">All products</button><button type="button" data-public-filter="Wound care">Wound care</button><button type="button" data-public-filter="Prosthetics">Prosthetics</button><button type="button" data-public-filter="Diagnostics">Diagnostics</button></div>
+    <p class="public-search-status" id="public-search-status" aria-live="polite"></p>
+    <div class="public-product-grid" id="public-product-grid">
+      <article class="public-product-card" data-public-product data-category="Prosthetics" data-search="myoelectric hand system wrist disarticulation prosthetics">
         <img src="/catalogue-myoelectric.jpeg" alt="Myoelectric hand system for wrist disarticulation">
         <div><p class="public-product-category">Prosthetics</p><h3>Myoelectric hand system</h3><p>Hand system for wrist disarticulation with one-motion freedom. Contact us for available finger, size, and material configurations.</p><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20enquire%20about%20the%20myoelectric%20hand%20system." target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a></div>
       </article>
-      <article class="public-product-card">
+      <article class="public-product-card" data-public-product data-category="Prosthetics" data-search="female three jaws prosthetic component">
         <img src="/catalogue-prosthetic-components.jpeg" alt="Female three jaws prosthetic component">
         <div><p class="public-product-category">Prosthetic component</p><h3>Female three jaws</h3><p>Female three-jaw prosthetic component. Share your required configuration and fitting details for a proforma invoice.</p><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20enquire%20about%20Female%20Three%20Jaws." target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a></div>
       </article>
-      <article class="public-product-card">
+      <article class="public-product-card" data-public-product data-category="Prosthetics" data-search="bearing lock knee joint prosthetic component">
         <img src="/catalogue-casting-tape.jpeg" alt="Bearing lock knee joint">
         <div><p class="public-product-category">Prosthetic component</p><h3>Bearing lock knee joint</h3><p>Bearing lock knee joint component for prosthetic assembly. Contact Medistra with your fitting and component requirements.</p><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20enquire%20about%20a%20Bearing%20Lock%20Knee%20Joint." target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a></div>
       </article>
-      <article class="public-product-card">
+      <article class="public-product-card" data-public-product data-category="Prosthetics" data-search="lock tube adapter prosthetic component">
         <img src="/catalogue-doppler-ultrasound.jpeg" alt="Lock tube adapter">
         <div><p class="public-product-category">Prosthetic component</p><h3>Lock tube adapter</h3><p>Lock tube adapter for prosthetic assembly. Send us the component reference or your fitting requirements to confirm availability.</p><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20enquire%20about%20a%20Lock%20Tube%20Adapter." target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a></div>
       </article>
-      <article class="public-product-card">
+      <article class="public-product-card" data-public-product data-category="Prosthetics" data-search="aluminium integration tube adapter prosthetic component">
         <img src="/catalogue-ultrasound-system.jpeg" alt="Aluminium integration tube adapter">
         <div><p class="public-product-category">Prosthetic component</p><h3>Aluminium integration tube adapter</h3><p>Aluminium integration tube adapter for prosthetic assembly. Enquire with your required length and configuration.</p><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20enquire%20about%20an%20Aluminium%20Integration%20Tube%20Adapter." target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a></div>
       </article>
-      <article class="public-product-card">
+      <article class="public-product-card" data-public-product data-category="Prosthetics" data-search="foot adaptor prosthetic component">
         <img src="/catalogue-clinical-imaging.jpeg" alt="Foot adaptor for prosthetic assembly">
         <div><p class="public-product-category">Prosthetic component</p><h3>Foot adaptor</h3><p>Foot adaptor for prosthetic assembly. Contact us with your required component configuration for availability and a proforma invoice.</p><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20enquire%20about%20a%20Foot%20Adaptor." target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a></div>
+      </article>
+      <article class="public-product-card" data-public-product data-category="Wound care" data-search="orthopaedic casting tape wound care immobilisation">
+        <img src="/catalogue-orthopaedic-casting.jpeg" alt="Orange orthopaedic casting tape">
+        <div><p class="public-product-category">Wound care</p><h3>Orthopaedic casting tape</h3><p>Lightweight orthopaedic casting and immobilisation material. Enquire about widths, quantities, and clinical requirements.</p><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20enquire%20about%20orthopaedic%20casting%20tape." target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a></div>
+      </article>
+      <article class="public-product-card" data-public-product data-category="Diagnostics" data-search="portable colour color doppler ultrasound scanner diagnostics">
+        <img src="/catalogue-portable-doppler.jpeg" alt="Portable colour Doppler ultrasound scanner">
+        <div><p class="public-product-category">Diagnostics</p><h3>Portable colour Doppler ultrasound</h3><p>Portable diagnostic ultrasound options for clinical and field use. Enquire about probe and configuration availability.</p><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20enquire%20about%20a%20portable%20colour%20Doppler%20ultrasound." target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a></div>
+      </article>
+      <article class="public-product-card" data-public-product data-category="Diagnostics" data-search="ultrasound workstation diagnostic system probes">
+        <img src="/catalogue-ultrasound-workstation.jpeg" alt="Ultrasound diagnostic system and probes">
+        <div><p class="public-product-category">Diagnostics</p><h3>Ultrasound diagnostic system</h3><p>Ultrasound systems for clinical settings. Speak with us about specifications, probes, and availability.</p><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20enquire%20about%20an%20ultrasound%20diagnostic%20system." target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a></div>
+      </article>
+      <article class="public-product-card" data-public-product data-category="Diagnostics" data-search="portable ultrasound diagnostic machine">
+        <img src="/catalogue-ultrasound-portable.jpeg" alt="Portable ultrasound diagnostic machine">
+        <div><p class="public-product-category">Diagnostics</p><h3>Portable ultrasound machine</h3><p>Portable ultrasound equipment for mobile and point-of-care use. Request a configuration consultation.</p><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20enquire%20about%20a%20portable%20ultrasound%20machine." target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a></div>
+      </article>
+      <article class="public-product-card" data-public-product data-category="Diagnostics" data-search="clinical imaging cart equipment medical equipment">
+        <img src="/catalogue-imaging-cart.jpeg" alt="Clinical imaging equipment on a mobile cart">
+        <div><p class="public-product-category">Diagnostics</p><h3>Clinical imaging equipment</h3><p>Clinical equipment sourced to specification for hospitals and care providers. Request a consultation for a suitable configuration.</p><a href="https://wa.me/254716548182?text=Hello%20Medistra%20Therapeutics%2C%20I%20would%20like%20to%20enquire%20about%20clinical%20imaging%20equipment." target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a></div>
       </article>
     </div>
   </section>
@@ -98,4 +123,27 @@
 <main><header class="heading workspace-heading"><div class="workspace-title"><span class="care-brand-icon" hidden><img src="/medistra-logo-original.png" alt=""></span><h1 id="title" tabindex="-1">Operations overview</h1></div><div id="actions"></div></header><div id="content"><p>Loading workspace…</p></div></main></div>
 <dialog id="inventory-scan" aria-labelledby="scan-title"><div class="heading"><h2 id="scan-title">Scan a product</h2><button type="button" id="scan-close" class="secondary">Close</button></div><p id="scan-message" role="status"></p><video id="scan-video" playsinline muted hidden></video><button type="button" id="scan-camera" class="secondary">Start camera</button><form id="scan-form"><label>Barcode, QR value or SKU<input id="scan-code" required></label><button class="primary">Find product</button></form></dialog>
 <dialog id="editor" aria-labelledby="dialogTitle"><form id="form"><div class="heading"><h2 id="dialogTitle"></h2><button type="button" class="dialog-close" id="close" aria-label="Close">×</button></div><div id="fields"></div><p id="error" role="alert"></p><div class="dialog-actions"><button type="button" class="secondary" id="cancel">Cancel</button><button class="primary" id="submit">Save</button></div></form></dialog><dialog id="record-detail" aria-labelledby="record-title"><div class="heading"><h2 id="record-title"></h2><button type="button" id="record-close" class="secondary">Close</button></div><div id="record-body"></div></dialog><dialog id="document-preview" aria-label="Document preview"><div class="preview-controls"><button class="secondary" id="preview-close">Close</button><button class="secondary" id="preview-print">Print</button><button class="primary" id="preview-download" hidden>Download PDF</button></div><p id="preview-error" role="alert"></p><section id="paper"></section></dialog>
-<script src="import.js"></script><script src="dashboard.js"></script><script src="app.js"></script></body></html>
+<script>
+(() => {
+  const search = document.querySelector('#public-product-search');
+  const form = search?.closest('form');
+  const cards = [...document.querySelectorAll('[data-public-product]')];
+  const controls = [...document.querySelectorAll('[data-public-filter]')];
+  const status = document.querySelector('#public-search-status');
+  let category = 'all';
+  const update = () => {
+    const term = (search?.value || '').trim().toLowerCase();
+    let count = 0;
+    for (const card of cards) {
+      const matches = (category === 'all' || card.dataset.category === category) && (!term || card.dataset.search.includes(term));
+      card.hidden = !matches;
+      if (matches) count++;
+    }
+    if (status) status.textContent = term || category !== 'all' ? `${count} product${count === 1 ? '' : 's'} found` : '';
+    document.querySelectorAll('.public-product-tabs button').forEach(button => button.classList.toggle('is-active', button.dataset.publicFilter === category));
+  };
+  form?.addEventListener('submit', event => { event.preventDefault(); category = 'all'; document.querySelector('#products')?.scrollIntoView({behavior:'smooth'}); update(); });
+  search?.addEventListener('input', update);
+  controls.forEach(control => control.addEventListener('click', () => { category = control.dataset.publicFilter || 'all'; update(); }));
+})();
+</script><script src="import.js"></script><script src="dashboard.js"></script><script src="app.js"></script></body></html>

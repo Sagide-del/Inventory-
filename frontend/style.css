@@ -992,6 +992,74 @@ body{background:var(--app-bg)}
 .contact-icon svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 .public-contact a.public-contact-card:hover { border-color:#92b9e8; text-decoration:none; }
 .public-contact a.public-contact-card:hover strong { text-decoration:underline; }
+.public-topbar { display:flex; justify-content:space-between; gap:18px; padding:11px max(clamp(20px,5vw,76px),calc((100% - 1320px)/2)); border-bottom:1px solid #e5eced; background:#f7faf9; color:#60737b; font-size:.76rem; }
+.public-topbar span:last-child { display:flex; gap:18px; }
+.public-topbar a { color:inherit; text-decoration:none; font-weight:750; }
+.public-topbar a:hover { color:#0056d2; }
+.public-header { min-height:98px; }
+.public-brand { min-width:210px; color:#073e91; font-size:1.02rem; line-height:1.05; }
+.public-brand b { display:block; }
+.public-search { display:flex; flex:1; max-width:560px; min-height:48px; overflow:hidden; border:1px solid #b9cddd; border-radius:8px; background:#fff; }
+.public-search:focus-within { border-color:#0056d2; box-shadow:0 0 0 3px #0056d21a; }
+.public-search input { width:100%; min-width:0; padding:0 16px; border:0; outline:0; background:transparent; color:#172e3a; font:inherit; }
+.public-search button { width:56px; border:0; background:#0056d2; color:#fff; font-size:1.65rem; cursor:pointer; }
+.public-nav { display:flex; gap:clamp(16px,3vw,38px); padding:15px max(clamp(20px,5vw,76px),calc((100% - 1320px)/2)); border-top:1px solid #edf1f2; border-bottom:1px solid #d9e5e7; background:#fff; overflow:auto; }
+.public-nav a { flex:0 0 auto; color:#263e4c; font-size:.87rem; font-weight:800; text-decoration:none; }
+.public-nav a:hover { color:#0056d2; }
+.public-hero { min-height:500px; padding-block:clamp(48px,7vw,90px); background:linear-gradient(105deg,#043d98 0%,#076ec4 48%,#1aa891 100%); color:#fff; }
+.public-hero-copy { position:relative; z-index:1; }
+.public-hero .public-eyebrow { color:#c0efdd; }
+.public-hero h1 { max-width:12ch; font-family:"Plus Jakarta Sans",system-ui,sans-serif; font-size:clamp(2.3rem,4.3vw,4.45rem); font-weight:800; letter-spacing:-.06em; }
+.public-hero-copy > p:not(.public-eyebrow) { color:#e8f7f5; font-size:1.01rem; }
+.public-hero-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:26px; }
+.public-action { display:none; }
+.public-hero .public-cta { border-radius:8px; background:#fff; color:#004cad; }
+.public-hero .public-cta:hover { background:#eaf4ff; }
+.public-outline-cta { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:10px 18px; border:1px solid #dffaf3; border-radius:8px; color:#fff; font-size:.86rem; font-weight:800; text-decoration:none; }
+.public-outline-cta:hover { background:#ffffff18; }
+.public-equipment { justify-self:end; width:min(100%,510px); padding:20px; border-radius:20px; background:#ffffff12; backdrop-filter:blur(2px); }
+.public-hero-image { max-height:390px; object-fit:contain; border-radius:12px; box-shadow:none; }
+.public-equipment figcaption { display:flex; justify-content:space-between; gap:12px; margin-top:13px; color:#fff; font-size:.78rem; }
+.public-equipment figcaption span { color:#d5f7ed; text-align:right; }
+.public-category-strip { display:grid; grid-template-columns:repeat(3,1fr); max-width:1180px; margin:-42px auto 0; position:relative; z-index:2; border:1px solid #dbe7e5; border-radius:12px; overflow:hidden; background:#fff; box-shadow:0 16px 34px #15314318; }
+.public-category-strip a { display:grid; grid-template-columns:40px 1fr; column-gap:11px; padding:20px; border-right:1px solid #e2ecea; color:#17323f; text-decoration:none; }
+.public-category-strip a:last-child { border:0; }
+.public-category-strip span { grid-row:span 2; color:#0b8a68; font-size:.75rem; font-weight:900; }
+.public-category-strip strong { font-size:.92rem; }
+.public-category-strip small { margin-top:4px; color:#667d86; font-size:.74rem; line-height:1.45; }
+.public-category-strip a:hover { background:#f0faf7; }
+.public-services { padding-block:88px 62px; }
+.public-section-heading { display:flex; align-items:end; justify-content:space-between; gap:24px; margin-bottom:24px; }
+.public-section-heading h2 { margin:6px 0 0; font:800 clamp(1.8rem,3vw,2.6rem)/1.15 "Plus Jakarta Sans",system-ui,sans-serif; letter-spacing:-.045em; }
+.public-section-heading > p { max-width:42ch; margin:0; color:#587079; line-height:1.6; }
+.public-service-grid article { border-radius:10px; border-top:3px solid #15886a; box-shadow:0 6px 17px #17374709; }
+.public-catalogue { background:#f7faf9; }
+.public-product-tabs { display:flex; gap:8px; flex-wrap:wrap; margin:-5px 0 22px; }
+.public-product-tabs button { min-height:36px; padding:6px 13px; border:1px solid #cbdfe1; border-radius:999px; background:#fff; color:#39535f; font:750 .8rem "Plus Jakarta Sans",system-ui,sans-serif; cursor:pointer; }
+.public-product-tabs button:hover,.public-product-tabs button.is-active { border-color:#0056d2; background:#0056d2; color:#fff; }
+.public-search-status { min-height:1.35rem; margin:-8px 0 14px; color:#5b7079; font-size:.83rem; }
+.public-product-card { border-radius:10px; transition:transform .18s ease,box-shadow .18s ease; }
+.public-product-card:hover { transform:translateY(-3px); box-shadow:0 14px 25px #19374718; }
+.public-product-card > img { height:225px; object-fit:contain; padding:12px; background:#fff; }
+.public-product-card[hidden] { display:none; }
+@media (max-width:900px) {
+  .public-topbar { display:none; }
+  .public-header { min-height:auto; grid-template-columns:1fr auto; }
+  .public-search { grid-column:1/-1; grid-row:2; max-width:none; }
+  .public-nav { gap:18px; }
+  .public-category-strip { margin:0 20px; grid-template-columns:1fr; }
+  .public-category-strip a { border-right:0; border-bottom:1px solid #e2ecea; }
+  .public-category-strip a:last-child { border-bottom:0; }
+  .public-services { padding-top:54px; }
+}
+@media (max-width:700px) {
+  .public-hero { min-height:0; }
+  .public-hero h1 { max-width:16ch; }
+  .public-equipment { justify-self:stretch; width:auto; }
+  .public-equipment figcaption { display:block; }
+  .public-equipment figcaption span { display:block; margin-top:4px; text-align:left; }
+  .public-section-heading { align-items:start; flex-direction:column; }
+}
 .preview-controls { flex-wrap:wrap; }
 .preview-controls button { min-height:44px; }
 #preview-error { margin:10px 16px; color:#991b1b; }
