@@ -23,8 +23,17 @@ const products = [...catalogue.querySelectorAll('[data-public-product]')];
 const filters = [...document.querySelectorAll('[data-public-filter]')];
 
 const categoryMenu = document.querySelector('#catalogue-menu');
-const categoryTrigger = document.querySelector('.catalogue-menu-trigger');
-categoryTrigger.addEventListener('click', () => categoryMenu.showModal());
+for (const trigger of document.querySelectorAll('[aria-controls="catalogue-menu"]')) {
+  trigger.addEventListener('click', () => {
+    categoryOptions.hidden = !workspace.hidden;
+    categoryMenu.showModal();
+  });
+}
+const categoryOptions = categoryMenu.querySelector('.catalogue-menu-options');
+const workspace = document.querySelector('.shell');
+for (const link of categoryMenu.querySelectorAll('nav a')) {
+  link.addEventListener('click', () => categoryMenu.close());
+}
 categoryMenu.addEventListener('click', event => {
   if (event.target === categoryMenu) categoryMenu.close();
 });
@@ -43,8 +52,6 @@ function filterProducts(category) {
 for (const filter of filters) {
   filter.addEventListener('click', () => {
     filterProducts(filter.dataset.publicFilter);
-    categoryTrigger.querySelector('span').textContent = filter.dataset.publicFilter === 'all'
-      ? 'Categories' : filter.textContent;
     if (categoryMenu.open) {
       categoryMenu.close();
       const heading = document.querySelector('#catalogue-title');
@@ -72,10 +79,14 @@ for (const trigger of document.querySelectorAll('[data-open-quote]')) {
   });
 }
 const blog = document.querySelector('#blog');
-document.querySelector('[data-open-blog]').addEventListener('click', event => {
-  event.preventDefault();
-  blog.showModal();
-});
+for (const link of document.querySelectorAll('[data-open-blog]')) {
+  link.addEventListener('click', event => {
+    if (location.pathname === '/staff' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    blog.showModal();
+  });
+}
+if (location.pathname === '/' && location.hash === '#blog') blog.showModal();
 for (const close of document.querySelectorAll('[data-close-panel]')) {
   close.addEventListener('click', () => close.closest('dialog').close());
 }
