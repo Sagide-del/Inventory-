@@ -22,53 +22,33 @@ const catalogue = document.querySelector('#public-product-grid');
 const products = [...catalogue.querySelectorAll('[data-public-product]')];
 const filters = [...document.querySelectorAll('[data-public-filter]')];
 
-let slides = products;
-let activeSlide = 0;
-const productPicker = document.querySelector('#catalogue-product');
+const categoryMenu = document.querySelector('#catalogue-menu');
+const categoryTrigger = document.querySelector('.catalogue-menu-trigger');
+categoryTrigger.addEventListener('click', () => categoryMenu.showModal());
+categoryMenu.addEventListener('click', event => {
+  if (event.target === categoryMenu) categoryMenu.close();
+});
 
-function updateProductPicker() {
-  const groups = new Map();
-  slides.forEach((product, index) => {
-    const category = product.dataset.category;
-    if (!groups.has(category)) {
-      const group = document.createElement('optgroup');
-      group.label = category;
-      groups.set(category, group);
-    }
-    groups.get(category).append(new Option(product.querySelector('h3').textContent, String(index)));
-  });
-  productPicker.replaceChildren(...groups.values());
-  productPicker.disabled = slides.length < 2;
-  showSlide(0);
-}
-
-function showSlide(index) {
-  activeSlide = slides.length ? (index + slides.length) % slides.length : 0;
-  const current = slides[activeSlide];
-  for (const product of products) product.hidden = product !== current;
-  productPicker.value = String(activeSlide);
+function filterProducts(category) {
+  for (const product of products) {
+    product.hidden = category !== 'all' && product.dataset.category !== category;
+  }
+  for (const filter of filters) {
+    const selected = filter.dataset.publicFilter === category;
+    filter.classList.toggle('is-active', selected);
+    filter.setAttribute('aria-pressed', String(selected));
+  }
 }
 
 for (const filter of filters) {
-  filter.setAttribute('aria-pressed', String(filter.dataset.publicFilter === 'all'));
   filter.addEventListener('click', () => {
-    const category = filter.dataset.publicFilter;
-    slides = products.filter(product => category === 'all' || product.dataset.category === category);
-    for (const item of filters) {
-      item.classList.toggle('is-active', item === filter);
-      item.setAttribute('aria-pressed', String(item === filter));
-    }
-    updateProductPicker();
+    filterProducts(filter.dataset.publicFilter);
+    categoryTrigger.querySelector('span').textContent = filter.dataset.publicFilter === 'all'
+      ? 'Categories' : filter.textContent;
+    if (categoryMenu.open) categoryMenu.close();
   });
 }
-
-productPicker.addEventListener('change', () => showSlide(Number(productPicker.value)));
-catalogue.addEventListener('keydown', event => {
-  if (event.target !== catalogue || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-  event.preventDefault();
-  showSlide(activeSlide + (event.key === 'ArrowRight' ? 1 : -1));
-});
-updateProductPicker();
+filterProducts('all');
 
 const quoteDrawer = document.querySelector('#quote-drawer');
 const equipment = quoteDrawer.querySelector('select');
