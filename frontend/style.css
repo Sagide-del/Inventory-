@@ -1098,6 +1098,53 @@ body{background:var(--app-bg)}
 .whatsapp-float { position:fixed; right:22px; bottom:22px; z-index:20; display:grid; place-items:center; width:56px; height:56px; border-radius:50%; background:#1dac5a; color:#fff; box-shadow:0 10px 22px #052f1c55; transition:transform .18s ease; }
 .whatsapp-float:hover { transform:translateY(-3px) scale(1.04); }
 .whatsapp-float svg { width:29px; height:29px; }
+.public-hero { grid-template-columns:minmax(0,1.13fr) minmax(360px,.87fr); min-height:630px; background:linear-gradient(135deg,#07152f,#102653 64%,#102c56); }
+.public-hero h1 { max-width:12ch; color:#f4f8ff; font-size:clamp(2.6rem,5.2vw,5rem); }
+.public-hero-copy > p:not(.public-eyebrow) { max-width:42ch; color:#b4c9ec; font-size:1.08rem; }
+.public-whatsapp-cta { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:10px 18px; border-radius:9px; background:#159447; color:#fff; font-size:.88rem; font-weight:850; text-decoration:none; }
+.public-whatsapp-cta:hover { background:#0b7d38; }
+.public-hero .public-outline-cta { border-width:2px; border-radius:9px; }
+.public-hero-facts { display:flex; flex-wrap:wrap; gap:14px 24px; padding:0; margin:29px 0 0; list-style:none; color:#b9ceed; font-size:.87rem; }
+.public-hero-facts li::before { content:""; display:inline-block; width:10px; height:10px; margin-right:8px; border-radius:50%; background:#5cdb98; }
+.public-hero-enquiry { align-self:center; padding:26px; border:1px solid #ffffff22; border-radius:22px; background:#0c1a37dd; box-shadow:0 24px 60px #030b1c73; }
+.public-hero-enquiry h2 { margin:0 0 4px; color:#fff; font:800 1.45rem "Plus Jakarta Sans",system-ui,sans-serif; }
+.public-hero-enquiry > p { margin:0 0 16px; color:#aec5eb; }
+.public-hero-enquiry .public-enquiry-chips { margin-bottom:18px; }
+.public-hero-enquiry .public-enquiry-chips button { border-color:#2a4778; background:#091630; color:#fff; }
+.public-hero-enquiry .public-enquiry-chips button.is-active,.public-hero-enquiry .public-enquiry-chips button:hover { border-color:#72a8ff; background:#649cf4; color:#fff; }
+.public-hero-enquiry label { display:block; margin:0 0 7px; color:#fff; font-size:.85rem; font-weight:800; }
+.public-hero-enquiry label span { color:#a9bee1; font-weight:500; }
+.public-hero-enquiry input { width:100%; box-sizing:border-box; min-height:46px; padding:10px 12px; border:1px solid #2b4777; border-radius:9px; outline:0; background:#091630; color:#fff; font:inherit; }
+.public-hero-enquiry input:focus { border-color:#6ca4ff; box-shadow:0 0 0 3px #6ca4ff22; }
+.public-enquiry-preview { margin:15px 0; padding:13px 14px; border-radius:10px; background:#123f2b; color:#f0fff7; }
+.public-enquiry-preview small { display:block; margin-bottom:6px; color:#a8d6bd; font-size:.75rem; font-weight:800; }
+.public-enquiry-preview p { margin:0; line-height:1.55; }
+.public-hero-enquiry .public-whatsapp-cta { width:100%; }
+.public-homecare { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr); gap:46px; padding:72px max(clamp(20px,5vw,76px),calc((100% - 1320px)/2)); background:#0d1d3d; color:#fff; }
+.public-homecare .public-eyebrow { color:#8ad9b4; }
+.public-homecare h2 { margin:7px 0 14px; font:800 clamp(2rem,3.7vw,3rem)/1.13 "Plus Jakarta Sans",system-ui,sans-serif; letter-spacing:-.05em; }
+.public-homecare > div > p:not(.public-eyebrow) { max-width:52ch; margin:0; color:#c5d4ee; font-size:1.02rem; line-height:1.65; }
+.public-homecare ul { display:grid; gap:12px; padding:0; margin:24px 0 28px; list-style:none; color:#fff; }
+.public-homecare li::before { content:""; display:inline-block; width:11px; height:11px; margin-right:11px; border-radius:50%; background:#58d795; }
+.public-homecare aside { align-self:center; padding:25px; border:1px solid #7b90b644; border-radius:18px; background:#ffffff0d; }
+.public-homecare aside h3 { margin:0 0 12px; font:800 1.18rem "Plus Jakarta Sans",system-ui,sans-serif; }
+.public-homecare aside p { margin:0; color:#c8d7ee; line-height:1.7; }
+.public-contact { padding:0; background:#0d1d3d; color:#fff; }
+.public-contact-inner { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,.8fr); gap:50px; padding:68px max(clamp(20px,5vw,76px),calc((100% - 1320px)/2)); }
+.public-contact .public-eyebrow { color:#8ad9b4; }
+.public-contact h2 { margin:7px 0 25px; color:#fff; font:800 clamp(2rem,3.7vw,3rem)/1.13 "Plus Jakarta Sans",system-ui,sans-serif; letter-spacing:-.05em; }
+.public-contact-grid { grid-template-columns:1fr 1fr 1.3fr; }
+.public-contact-card { border-color:#7b90b64d; background:#ffffff0d; color:#fff; }
+.public-contact-card small { color:#b4c7e5; }
+.public-contact-card .contact-icon { background:#ffffff14; color:#76b4ff; }
+.public-contact a.public-contact-card:hover { border-color:#82b6ff; }
+.public-contact a { color:#fff; }
+.public-contact-note { display:grid; align-content:center; min-height:230px; padding:28px; border:1px solid #7b90b64d; border-radius:18px; background:repeating-linear-gradient(135deg,#ffffff0b 0 14px,transparent 14px 28px),#14274e; }
+.public-contact-note strong { font:800 1.35rem "Plus Jakarta Sans",system-ui,sans-serif; }
+.public-contact-note p { margin:12px 0 22px; color:#c5d4ee; line-height:1.65; }
+.public-contact-note .public-whatsapp-cta { justify-self:start; }
+.public-footer-base { display:flex; justify-content:space-between; gap:16px; padding:23px max(clamp(20px,5vw,76px),calc((100% - 1320px)/2)) 82px; border-top:1px solid #7b90b63d; color:#c2d2ec; font-size:.85rem; }
+.public-footer-base a { color:#fff; }
 @media (max-width:900px) {
   .public-topbar { display:none; }
   .public-header { min-height:auto; grid-template-columns:1fr auto; }
@@ -1113,7 +1160,9 @@ body{background:var(--app-bg)}
   .public-header { grid-template-columns:1fr auto; }
   .public-primary-nav,.public-support { display:none; }
   .public-nav .public-search { flex-basis:100%; max-width:none; }
-  .public-hero-art { justify-self:center; }
+  .public-hero { grid-template-columns:1fr; min-height:0; }
+  .public-hero-enquiry { width:min(100%,600px); }
+  .public-homecare,.public-contact-inner { grid-template-columns:1fr; gap:30px; }
 }
 @media (max-width:700px) {
   .public-hero { min-height:0; }
@@ -1123,9 +1172,9 @@ body{background:var(--app-bg)}
   .public-equipment figcaption span { display:block; margin-top:4px; text-align:left; }
   .public-section-heading { align-items:start; flex-direction:column; }
   .public-hero { grid-template-columns:1fr; }
-  .public-hero-art { min-height:280px; width:300px; justify-self:center; }
-  .hero-logo { inset:60px 72px 82px; }
-  .hero-logo img { width:120px; }
+  .public-hero-enquiry { padding:20px; }
+  .public-contact-grid { grid-template-columns:1fr; }
+  .public-footer-base { align-items:start; flex-direction:column; }
   .public-nav { padding-block:11px; }
   .whatsapp-float { right:16px; bottom:16px; width:52px; height:52px; }
   .public-blog-grid { grid-template-columns:1fr; }
