@@ -1028,6 +1028,17 @@ body{background:var(--app-bg)}
 .public-category-strip strong { font-size:.92rem; }
 .public-category-strip small { margin-top:4px; color:#667d86; font-size:.74rem; line-height:1.45; }
 .public-category-strip a:hover { background:#f0faf7; }
+.public-enquiry,.public-blog { padding-inline:max(clamp(20px,5vw,76px),calc((100% - 1320px)/2)); }
+.public-enquiry { display:grid; grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr); gap:34px; align-items:center; margin-top:32px; padding-block:40px; border-block:1px solid #dce8e6; background:#f2f9f6; }
+.public-enquiry h2 { margin:7px 0 10px; font:800 clamp(1.55rem,2.5vw,2.25rem)/1.15 "Plus Jakarta Sans",system-ui,sans-serif; letter-spacing:-.04em; }
+.public-enquiry > div > p:not(.public-eyebrow) { max-width:47ch; margin:0; color:#587079; line-height:1.6; }
+.public-enquiry-builder { padding:20px; border:1px solid #cfe2dc; border-radius:16px; background:#fff; box-shadow:0 12px 26px #1531430c; }
+.public-enquiry-chips { display:flex; flex-wrap:wrap; gap:8px; }
+.public-enquiry-chips button { padding:8px 12px; border:1px solid #cddfda; border-radius:999px; background:#fff; color:#2e5960; font:750 .78rem "Plus Jakarta Sans",system-ui,sans-serif; cursor:pointer; }
+.public-enquiry-chips button.is-active,.public-enquiry-chips button:hover { border-color:#168c69; background:#e7f8f0; color:#086547; }
+.public-enquiry-builder > p { margin:15px 0; padding:12px 14px; border-radius:12px 12px 12px 3px; background:#e1f5e9; color:#15543c; font-size:.9rem; line-height:1.55; }
+.public-enquiry-link { display:inline-flex; align-items:center; gap:8px; min-height:42px; padding:9px 14px; border-radius:8px; background:#16a35b; color:#fff; font-size:.84rem; font-weight:800; text-decoration:none; }
+.public-enquiry-link:hover { background:#0c8b49; }
 .public-services { padding-block:88px 62px; }
 .public-section-heading { display:flex; align-items:end; justify-content:space-between; gap:24px; margin-bottom:24px; }
 .public-section-heading h2 { margin:6px 0 0; font:800 clamp(1.8rem,3vw,2.6rem)/1.15 "Plus Jakarta Sans",system-ui,sans-serif; letter-spacing:-.045em; }
@@ -1042,6 +1053,15 @@ body{background:var(--app-bg)}
 .public-product-card:hover { transform:translateY(-3px); box-shadow:0 14px 25px #19374718; }
 .public-product-card > img { height:225px; object-fit:contain; padding:12px; background:#fff; }
 .public-product-card[hidden] { display:none; }
+.public-blog { padding-block:68px; background:#fff; }
+.public-blog-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.public-blog-grid article { padding:23px; border:1px solid #d9e5e8; border-radius:12px; background:linear-gradient(145deg,#fff,#f6fbf9); }
+.public-blog-type { margin:0 0 10px; color:#0c8462; font-size:.72rem; font-weight:850; letter-spacing:.1em; text-transform:uppercase; }
+.public-blog-grid h3 { margin:0 0 10px; color:#163645; font:800 1.1rem/1.35 "Plus Jakarta Sans",system-ui,sans-serif; }
+.public-blog-grid > article > p:not(.public-blog-type) { margin:0; color:#587079; line-height:1.6; }
+.public-blog-grid details { margin-top:18px; border-top:1px solid #dce7e5; padding-top:13px; }
+.public-blog-grid summary { color:#0056d2; font-size:.86rem; font-weight:800; cursor:pointer; }
+.public-blog-grid details p { margin:11px 0 0; color:#587079; font-size:.9rem; line-height:1.6; }
 .public-header { display:grid; grid-template-columns:auto minmax(260px,1fr) auto auto; }
 .public-primary-nav { display:flex; align-items:center; justify-content:center; gap:clamp(14px,2vw,30px); }
 .public-primary-nav a { color:#263e4c; font-size:.88rem; font-weight:800; text-decoration:none; }
@@ -1078,6 +1098,8 @@ body{background:var(--app-bg)}
   .public-category-strip a { border-right:0; border-bottom:1px solid #e2ecea; }
   .public-category-strip a:last-child { border-bottom:0; }
   .public-services { padding-top:54px; }
+  .public-enquiry { grid-template-columns:1fr; }
+  .public-blog-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .public-header { grid-template-columns:1fr auto; }
   .public-primary-nav,.public-support { display:none; }
   .public-nav .public-search { flex-basis:100%; max-width:none; }
@@ -1096,6 +1118,7 @@ body{background:var(--app-bg)}
   .hero-logo img { width:120px; }
   .public-nav { padding-block:11px; }
   .whatsapp-float { right:16px; bottom:16px; width:52px; height:52px; }
+  .public-blog-grid { grid-template-columns:1fr; }
 }
 .preview-controls { flex-wrap:wrap; }
 .preview-controls button { min-height:44px; }
