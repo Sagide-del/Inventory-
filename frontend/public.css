@@ -160,3 +160,30 @@
 @media (min-width:800px) {
   .public-site .public-hero { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); }
 }
+
+.public-site .public-header nav { display:flex; flex-wrap:wrap; overflow:visible; }
+.public-site .public-header nav a { display:inline-flex; align-items:center; min-height:44px; color:#183852; white-space:nowrap; }
+.public-site .public-header nav a:hover,.public-site .public-header nav a:focus-visible { color:#07539b; text-decoration:underline; }
+.public-site .public-hero { display:block; padding-block:clamp(18px,4vw,48px); }
+.hero-slideshow { max-width:1100px; margin-inline:auto; }
+.hero-slideshow img { height:clamp(220px,44vw,490px); }
+.hero-slide-controls #hero-play { flex:0 0 auto; border-radius:8px; padding-inline:10px; font-size:.85rem; }
+.about-copy { max-width:75ch; margin-bottom:23px; color:#344d5b; line-height:1.65; }
+.public-site .public-service-grid .public-icon { width:42px; height:42px; padding:8px; background:#e2f3e9; border-radius:10px; }
+.public-site .public-home-care { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:18px; padding-block:34px; }
+.public-site .public-contact { grid-template-columns:1fr; gap:20px; background:#edf5fa; color:#102d49; }
+.public-site .public-contact h2 { color:#102d49; margin:0 0 8px; }
+.public-site .public-contact .contact-intro p { color:#344d5b; }
+.public-site .public-contact .public-contact-card { border:1px solid #c5d9e5; min-height:70px; }
+#visit-drawer { position:fixed; inset:0 0 0 auto; margin:auto 0; width:min(440px,calc(100% - 16px)); max-width:none; max-height:calc(100dvh - 24px); overflow:auto; border-radius:12px 0 0 12px; color:#142a3d; }
+#visit-drawer .public-form { padding:26px 20px; box-shadow:none; }
+#visit-title { padding-right:44px; }
+@media (min-width:800px) {
+  .public-site .public-contact-grid { grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.5fr); }
+  .public-site .public-contact-grid > :last-child { grid-column:auto; }
+}
+@media (max-width:700px) {
+  .public-site .public-home-care { grid-template-columns:1fr; }
+  .public-site .public-home-care button { justify-self:start; }
+  .public-site .public-header nav { justify-content:flex-start; gap:0 14px; }
+}

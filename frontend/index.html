@@ -3,42 +3,29 @@
 <div id="public-site" class="public-site">
 <header class="public-header">
   <a class="public-brand" href="/"><img src="/medistra-logo-original.png" alt="" width="72" height="54"><span>Medistra Therapeutics</span></a>
-  <nav aria-label="Public navigation"><a href="#home">Home</a><a href="#about">About us</a><a href="#products">Our products</a><a href="#blog" data-open-blog>Blog</a><a href="#contact">Contact</a></nav>
+  <nav aria-label="Public navigation"><a href="#about">About us</a><a href="#products">Our products</a><a href="#blog" data-open-blog>Blog</a><a href="#contact">Contact</a></nav>
   <a href="/staff" class="public-cta" data-staff-entry>Sign in</a>
 </header>
 <main class="medistra-public-main">
- <section class="public-hero" id="home" aria-labelledby="public-title">
-  <div class="public-hero-copy">
-   <p class="public-eyebrow">Medistra Therapeutics Ltd · Eldoret</p>
-   <h1 id="public-title">We love what we do.</h1>
-   <p>Medical equipment, wound care supplies and support for care at home.</p>
-   <a class="public-cta" href="#products">Explore our products</a>
-  </div>
+ <section class="public-hero" id="home" aria-label="Featured product slideshow">
   <div class="hero-slideshow" role="region" aria-label="Medistra products and home care">
    <figure data-hero-slide><img src="/vac-system-kit.png" alt="VAC wound therapy system and supplies"><figcaption><a href="#products">Advanced wound care</a></figcaption></figure>
    <figure data-hero-slide hidden><img src="/catalogue-portable-doppler.jpeg" alt="Portable colour Doppler ultrasound scanner"><figcaption><a href="#products">Diagnostic equipment</a></figcaption></figure>
-   <figure data-hero-slide hidden><img src="/home-visit-stock.webp" alt="A caregiver supporting an older adult at home"><figcaption><a href="#home-care">Home-based care</a><small>Illustrative stock photo</small></figcaption></figure>
+   <figure data-hero-slide hidden><img src="/catalogue-myoelectric.jpeg" alt="Myoelectric hand prosthesis"><figcaption><a href="#products">Prosthetic equipment</a></figcaption></figure>
    <div class="hero-slide-controls" hidden>
     <button type="button" id="hero-previous" aria-label="Previous homepage slide">‹</button>
-    <span id="hero-slide-status" aria-live="polite">1 of 3</span>
+    <span id="hero-slide-status" aria-live="off">1 of 3 · Advanced wound care</span>
+    <button type="button" id="hero-play">Pause</button>
     <button type="button" id="hero-next" aria-label="Next homepage slide">›</button>
    </div>
   </div>
  </section>
- <section class="public-services" id="about"><h2>About us</h2><p id="services">Based in Eldoret, Medistra Therapeutics supplies medical equipment and wound care products and takes enquiries for home visits.</p><div class="public-service-grid"><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="2" y="8" width="20" height="8" rx="4"/><path d="M8 8v8m8-8v8m-5-5h.01m2 2h.01"/></g></svg><h3>Advanced Wound Care</h3><p>VAC therapy equipment, dressings and skin substitutes.</p></article><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h14V10m-7 2v5m-2.5-2.5h5"/></svg><h3>Home-Based Care</h3><p>Enquire about nursing visits, assessments and wound care at home.</p></article><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M6 12h3l2-3 2 6 2-3h3"/></svg><h3>Medical Equipment</h3><p>Equipment enquiries, consumables and prosthetics.</p></article></div></section>
- <section class="public-home-care" id="home-care"><div><h2>Home-Based Care</h2><p>Tell us what kind of visit you need and when you’re available. Contact Medistra to discuss scheduling in Eldoret.</p></div><form class="public-form" data-whatsapp="Request a Home Visit">
- <h2>Request a Home Visit</h2><div class="public-fields">
- <label>Name<input name="Name" autocomplete="name" maxlength="100" required></label>
- <label>Organization / facility<input name="Organization / facility" autocomplete="organization" maxlength="120"></label>
- <label>Phone number<input name="Phone number" type="tel" autocomplete="tel" maxlength="30" required></label>
- <label>Care type<select name="Care type" required><option value="" selected disabled>Select an option</option><option>Wound care</option><option>Nursing assessment</option><option>Other home care enquiry</option></select></label>
- <label>Email (optional)<input name="Email" type="email" autocomplete="email" maxlength="150"></label><label>Preferred date (optional)<input name="Preferred date" type="date"></label><label class="form-wide">Scheduling notes (optional)<textarea name="Scheduling notes" maxlength="300" rows="3"></textarea></label></div>
- <button class="public-cta" type="submit"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-12 7L4 20l1-4a8 8 0 1 1 15-4.5Z"/><path d="M9 8c0 4 3 7 7 7l1-2-3-1-1 1a6 6 0 0 1-2-2l1-1-1-2Z"/></svg>Request a Home Visit</button><p class="public-form-note">Please keep scheduling notes free of diagnoses or medical records.</p>
- </form></section>
+ <section class="public-services" id="about"><h2>About us</h2><div class="about-copy" id="services"><p>Medistra Therapeutics Ltd is an Eldoret-based medical supplier. Our catalogue brings together wound care equipment and dressings, diagnostic equipment and prosthetic components for clinics, facilities and care teams.</p><p>For equipment enquiries, share the item name, quantity and any model or size requirements so we can discuss availability and prepare a quote. Patients and caregivers can also contact us about arranging home-based wound care or a nursing assessment in Eldoret.</p></div><div class="public-service-grid"><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="2" y="8" width="20" height="8" rx="4"/><path d="M8 8v8m8-8v8m-5-5h.01m2 2h.01"/></g></svg><h3>Advanced Wound Care</h3><p>VAC therapy equipment, dressings and skin substitutes.</p></article><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h14V10m-7 1v7m-3.5-3.5h7"/></svg><h3>Home-Based Care</h3><p>Enquire about nursing visits, assessments and wound care at home.</p></article><article><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M6 12h3l2-3 2 6 2-3h3M9 21h6m-3-2v2"/></svg><h3>Medical Equipment</h3><p>Equipment enquiries, consumables and prosthetics.</p></article></div></section>
+ <section class="public-home-care" id="home-care"><div><h2>Home-Based Care</h2><p>Tell us what kind of visit you need and when you’re available. Contact Medistra to discuss scheduling in Eldoret.</p></div><button class="public-cta" type="button" id="open-visit" aria-haspopup="dialog">Request a home visit</button></section>
   <section class="public-catalogue" id="products" aria-labelledby="catalogue-title">
     <div class="public-catalogue-heading">
-      <div><p class="public-eyebrow">Product catalogue</p><h2 id="catalogue-title">Equipment and supplies</h2></div>
-      <p>Choose a product area, then contact Medistra for availability and a proforma invoice. </p>
+      <div><p class="public-eyebrow">Product catalogue</p><h2 id="catalogue-title">Our products</h2></div>
+      <p>Browse VAC wound therapy systems, prosthetic components and diagnostic equipment such as portable colour Doppler ultrasound. Choose a category and use Get a quote to send the selected product, quantities or configuration requirements to Medistra. </p>
     </div>
     <div class="public-catalogue-tools"><div class="public-product-tabs" role="group" aria-label="Filter products"><button type="button" class="is-active" data-public-filter="all">All products</button><button type="button" data-public-filter="Wound care">Wound care</button><button type="button" data-public-filter="Prosthetics">Prosthetics</button><button type="button" data-public-filter="Diagnostics">Diagnostics</button></div><div class="public-carousel-controls" aria-label="Product carousel controls"><button type="button" id="catalogue-prev" aria-label="Previous products">←</button><button type="button" id="catalogue-next" aria-label="Next products">→</button></div></div>
     <p class="public-search-status" id="public-search-status" aria-live="polite"></p>
@@ -104,6 +91,15 @@
   </address>
 </footer>
 <button class="public-cta quote-edge" type="button" data-open-quote>Get a quote</button>
+<dialog id="visit-drawer" aria-labelledby="visit-title"><button type="button" class="public-panel-close" aria-label="Close home visit form" data-close-panel>×</button><form class="public-form" data-whatsapp="Request a Home Visit">
+ <h2 id="visit-title">Request a home visit</h2><div class="public-fields">
+ <label>Name<input name="Name" autocomplete="name" maxlength="100" required></label>
+ <label>Organization / facility<input name="Organization / facility" autocomplete="organization" maxlength="120"></label>
+ <label>Phone number<input name="Phone number" type="tel" autocomplete="tel" maxlength="30" required></label>
+ <label>Care type<select name="Care type" required><option value="" selected disabled>Select an option</option><option>Wound care</option><option>Nursing assessment</option><option>Other home care enquiry</option></select></label>
+ <label>Email (optional)<input name="Email" type="email" autocomplete="email" maxlength="150"></label><label>Preferred date (optional)<input name="Preferred date" type="date"></label><label class="form-wide">Scheduling notes (optional)<textarea name="Scheduling notes" maxlength="300" rows="3"></textarea></label></div>
+ <button class="public-cta" type="submit"><svg class="public-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-12 7L4 20l1-4a8 8 0 1 1 15-4.5Z"/><path d="M9 8c0 4 3 7 7 7l1-2-3-1-1 1a6 6 0 0 1-2-2l1-1-1-2Z"/></svg>Request a Home Visit</button><p class="public-form-note">Please keep scheduling notes free of diagnoses or medical records.</p>
+ </form></dialog>
 <dialog id="quote-drawer" aria-labelledby="quote-title"><button type="button" class="public-panel-close" aria-label="Close quote form" data-close-panel>×</button><form class="public-form" data-whatsapp="Request a Quote">
  <h2 id="quote-title">Get a quote</h2><div class="public-fields">
  <label>Name<input name="Name" autocomplete="name" maxlength="100" required></label>
