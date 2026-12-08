@@ -270,3 +270,15 @@
 
 .public-site .public-product-grid .public-product-text { grid-template-columns:minmax(0,1fr); }
 .public-site .public-product-text > div { min-height:220px; display:grid; align-content:center; justify-items:start; }
+
+.public-catalogue-content { min-width:0; }
+.public-catalogue-content > select { margin:0 0 12px; }
+.public-catalogue-layout > .public-product-tabs { margin-bottom:12px; }
+@media (max-width:720px) {
+  .public-catalogue-layout { display:grid; grid-template-columns:minmax(82px,25%) minmax(0,1fr); gap:10px; align-items:start; }
+  .public-catalogue-layout > .public-product-tabs { display:grid; gap:5px; min-width:0; margin:0; }
+  .public-catalogue-layout .public-product-tabs button { min-height:44px; padding:5px 6px; font-size:.72rem; text-align:left; white-space:normal; overflow-wrap:anywhere; border-radius:7px; }
+  .public-catalogue-content .public-product-card > div { padding:12px; overflow-wrap:anywhere; }
+  .public-catalogue-content .public-product-card h3 { font-size:1.2rem; }
+  .public-catalogue-content .public-product-card img { height:170px; }
+}
