@@ -37,7 +37,7 @@
       <div><p class="public-eyebrow">Product catalogue</p><h2 id="catalogue-title">Equipment and supplies</h2></div>
       <p>Choose a product area, then contact Medistra for availability and a proforma invoice. No online checkout or public prices.</p>
     </div>
-    <div class="public-product-tabs" role="group" aria-label="Filter products"><button type="button" class="is-active" data-public-filter="all">All products</button><button type="button" data-public-filter="Wound care">Wound care</button><button type="button" data-public-filter="Prosthetics">Prosthetics</button><button type="button" data-public-filter="Diagnostics">Diagnostics</button></div>
+    <div class="public-catalogue-tools"><div class="public-product-tabs" role="group" aria-label="Filter products"><button type="button" class="is-active" data-public-filter="all">All products</button><button type="button" data-public-filter="Wound care">Wound care</button><button type="button" data-public-filter="Prosthetics">Prosthetics</button><button type="button" data-public-filter="Diagnostics">Diagnostics</button></div><div class="public-carousel-controls" aria-label="Product carousel controls"><button type="button" id="catalogue-prev" aria-label="Previous products">←</button><button type="button" id="catalogue-next" aria-label="Next products">→</button></div></div>
     <p class="public-search-status" id="public-search-status" aria-live="polite"></p>
     <div class="public-product-grid" id="public-product-grid">
       <article class="public-product-card" data-public-product data-category="Wound care" data-search="vac therapy wound care system dressing machine supplies">
@@ -143,6 +143,7 @@
   const search = document.querySelector('#public-product-search');
   const form = search?.closest('form');
   const cards = [...document.querySelectorAll('[data-public-product]')];
+  const carousel = document.querySelector('#public-product-grid');
   const controls = [...document.querySelectorAll('[data-public-filter]')];
   const status = document.querySelector('#public-search-status');
   let category = 'all';
@@ -160,6 +161,24 @@
   form?.addEventListener('submit', event => { event.preventDefault(); category = 'all'; document.querySelector('#products')?.scrollIntoView({behavior:'smooth'}); update(); });
   search?.addEventListener('input', update);
   controls.forEach(control => control.addEventListener('click', () => { category = control.dataset.publicFilter || 'all'; update(); }));
+  const moveCarousel = direction => {
+    if (!carousel) return;
+    const distance = Math.max(260, carousel.clientWidth * .86);
+    const atEnd = carousel.scrollLeft + carousel.clientWidth >= carousel.scrollWidth - 8;
+    if (direction > 0 && atEnd) carousel.scrollTo({left:0,behavior:'smooth'});
+    else carousel.scrollBy({left:direction * distance,behavior:'smooth'});
+  };
+  document.querySelector('#catalogue-prev')?.addEventListener('click', () => moveCarousel(-1));
+  document.querySelector('#catalogue-next')?.addEventListener('click', () => moveCarousel(1));
+  if (carousel && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let carouselTimer = setInterval(() => moveCarousel(1), 6500);
+    const pauseCarousel = () => { clearInterval(carouselTimer); carouselTimer = 0; };
+    const resumeCarousel = () => { if (!carouselTimer) carouselTimer = setInterval(() => moveCarousel(1), 6500); };
+    carousel.addEventListener('pointerenter', pauseCarousel);
+    carousel.addEventListener('pointerleave', resumeCarousel);
+    carousel.addEventListener('focusin', pauseCarousel);
+    carousel.addEventListener('focusout', resumeCarousel);
+  }
   const enquiryPreview = document.querySelector('#public-enquiry-preview');
   const enquiryLink = document.querySelector('#public-enquiry-link');
   document.querySelectorAll('[data-enquiry]').forEach(button => button.addEventListener('click', () => {
