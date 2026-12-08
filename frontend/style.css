@@ -1042,6 +1042,33 @@ body{background:var(--app-bg)}
 .public-product-card:hover { transform:translateY(-3px); box-shadow:0 14px 25px #19374718; }
 .public-product-card > img { height:225px; object-fit:contain; padding:12px; background:#fff; }
 .public-product-card[hidden] { display:none; }
+.public-header { display:grid; grid-template-columns:auto minmax(260px,1fr) auto auto; }
+.public-primary-nav { display:flex; align-items:center; justify-content:center; gap:clamp(14px,2vw,30px); }
+.public-primary-nav a { color:#263e4c; font-size:.88rem; font-weight:800; text-decoration:none; }
+.public-primary-nav a:hover { color:#0056d2; }
+.public-support { display:flex; align-items:center; gap:9px; color:#29444e; text-decoration:none; }
+.public-support strong,.public-support small { display:block; }
+.public-support strong { font-size:.82rem; }
+.public-support small { margin-top:3px; color:#637982; font-size:.72rem; }
+.whatsapp-mark { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; background:#e6f8ef; color:#19a85c; }
+.whatsapp-mark svg,.whatsapp-inline,.whatsapp-float svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.public-nav .public-search { flex:1 1 430px; max-width:560px; margin-right:auto; min-height:39px; }
+.public-nav .public-search button { width:48px; font-size:1.4rem; }
+.public-hero { grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr); overflow:hidden; }
+.public-hero-art { position:relative; width:min(100%,440px); min-height:390px; justify-self:end; }
+.hero-ring { position:absolute; border:1px solid #ffffff4d; border-radius:50%; }
+.ring-one { inset:14px 22px 38px 0; }
+.ring-two { inset:64px -48px -18px 86px; border-color:#8ee2ce91; }
+.hero-leaf { position:absolute; width:190px; height:90px; border:1px solid #d5fff2; border-radius:100% 0 100% 0; opacity:.82; transform:rotate(-31deg); }
+.leaf-one { right:6px; top:36px; }
+.leaf-two { bottom:30px; left:6px; width:142px; height:68px; transform:rotate(28deg); border-color:#7ff5ce; }
+.hero-logo { position:absolute; inset:90px 105px 112px; display:grid; place-items:center; border:1px solid #ffffff73; border-radius:34px; background:#ffffff18; box-shadow:inset 0 1px #fff6,0 22px 42px #022c6452; backdrop-filter:blur(4px); }
+.hero-logo img { width:165px; height:auto; filter:drop-shadow(0 8px 10px #002a5d55); }
+.public-hero-art p { position:absolute; right:0; bottom:0; margin:0; color:#d4fff3; font-size:.74rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+.whatsapp-inline { width:18px; height:18px; }
+.whatsapp-float { position:fixed; right:22px; bottom:22px; z-index:20; display:grid; place-items:center; width:56px; height:56px; border-radius:50%; background:#1dac5a; color:#fff; box-shadow:0 10px 22px #052f1c55; transition:transform .18s ease; }
+.whatsapp-float:hover { transform:translateY(-3px) scale(1.04); }
+.whatsapp-float svg { width:29px; height:29px; }
 @media (max-width:900px) {
   .public-topbar { display:none; }
   .public-header { min-height:auto; grid-template-columns:1fr auto; }
@@ -1051,6 +1078,10 @@ body{background:var(--app-bg)}
   .public-category-strip a { border-right:0; border-bottom:1px solid #e2ecea; }
   .public-category-strip a:last-child { border-bottom:0; }
   .public-services { padding-top:54px; }
+  .public-header { grid-template-columns:1fr auto; }
+  .public-primary-nav,.public-support { display:none; }
+  .public-nav .public-search { flex-basis:100%; max-width:none; }
+  .public-hero-art { justify-self:center; }
 }
 @media (max-width:700px) {
   .public-hero { min-height:0; }
@@ -1059,6 +1090,12 @@ body{background:var(--app-bg)}
   .public-equipment figcaption { display:block; }
   .public-equipment figcaption span { display:block; margin-top:4px; text-align:left; }
   .public-section-heading { align-items:start; flex-direction:column; }
+  .public-hero { grid-template-columns:1fr; }
+  .public-hero-art { min-height:280px; width:300px; justify-self:center; }
+  .hero-logo { inset:60px 72px 82px; }
+  .hero-logo img { width:120px; }
+  .public-nav { padding-block:11px; }
+  .whatsapp-float { right:16px; bottom:16px; width:52px; height:52px; }
 }
 .preview-controls { flex-wrap:wrap; }
 .preview-controls button { min-height:44px; }
