@@ -84,3 +84,16 @@ document.querySelector('[data-open-blog]').addEventListener('click', event => {
 for (const close of document.querySelectorAll('[data-close-panel]')) {
   close.addEventListener('click', () => close.closest('dialog').close());
 }
+
+const heroSlides = [...document.querySelectorAll('[data-hero-slide]')];
+let heroIndex = 0;
+
+function moveHero(direction) {
+  heroIndex = (heroIndex + direction + heroSlides.length) % heroSlides.length;
+  heroSlides.forEach((slide, index) => { slide.hidden = index !== heroIndex; });
+  const label = heroSlides[heroIndex].querySelector('figcaption a').textContent;
+  document.querySelector('#hero-slide-status').textContent = `${heroIndex + 1} of ${heroSlides.length} · ${label}`;
+}
+document.querySelector('#hero-previous').addEventListener('click', () => moveHero(-1));
+document.querySelector('#hero-next').addEventListener('click', () => moveHero(1));
+document.querySelector('.hero-slide-controls').hidden = false;
