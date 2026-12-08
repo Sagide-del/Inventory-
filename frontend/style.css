@@ -886,7 +886,7 @@ body{background:var(--app-bg)}
   color:var(--public-ink);
   font-family:"Plus Jakarta Sans",system-ui,sans-serif;
 }
-.public-header,.public-hero,.public-services,.public-contact {
+.public-header,.public-hero,.public-services,.public-catalogue,.public-contact {
   padding-inline:max(clamp(20px,5vw,76px),calc((100% - 1320px)/2));
 }
 .public-header {
@@ -897,7 +897,7 @@ body{background:var(--app-bg)}
   gap:20px;
   background:#fff;
 }
-.public-header a,.public-contact a { text-decoration:none; }
+.public-header a,.public-contact a,.public-product-card a { text-decoration:none; }
 .public-brand { display:inline-flex; align-items:center; gap:6px; color:inherit; font-weight:800; }
 .public-header nav { display:flex; flex-wrap:wrap; gap:clamp(12px,2vw,30px); }
 .public-header nav a { color:#263c4b; font-size:.89rem; font-weight:650; }
@@ -917,6 +917,8 @@ body{background:var(--app-bg)}
   text-decoration:none;
 }
 .public-cta:hover { background:#0043a4; }
+.public-staff-link { color:#315063; font-size:.84rem; font-weight:750; }
+.public-staff-link:hover { color:#0045a8; text-decoration:underline; }
 .public-hero {
   display:grid;
   grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
@@ -938,6 +940,19 @@ body{background:var(--app-bg)}
 .public-service-grid article { padding:22px; border:1px solid #dce6e9; border-radius:14px; background:#fff; }
 .public-service-grid h3 { font:750 1.05rem "Plus Jakarta Sans",sans-serif; margin:0 0 10px; }
 .public-service-grid p,.public-contact p { margin:0; color:#344d5b; line-height:1.55; }
+.public-catalogue { padding-block:60px 74px; background:#f1f7f8; }
+.public-catalogue-heading { display:flex; align-items:end; justify-content:space-between; gap:24px; margin-bottom:26px; }
+.public-catalogue-heading h2 { margin:7px 0 0; font:700 clamp(1.8rem,3vw,2.6rem)/1.13 Georgia,serif; letter-spacing:-.025em; }
+.public-catalogue-heading > p { max-width:47ch; margin:0; color:#344d5b; line-height:1.6; }
+.public-product-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.public-product-card { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:1px solid #d9e5e8; border-radius:16px; background:#fff; box-shadow:0 8px 22px #1937470b; }
+.public-product-card > img { display:block; width:100%; height:215px; object-fit:cover; background:#edf2f3; }
+.public-product-card > div { display:flex; flex:1; flex-direction:column; align-items:flex-start; padding:19px; }
+.public-product-category { margin:0 0 8px; color:#13714a; font-size:.72rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase; }
+.public-product-card h3 { margin:0 0 9px; font:750 1.08rem/1.35 "Plus Jakarta Sans",system-ui,sans-serif; color:#122b3c; }
+.public-product-card div > p:not(.public-product-category) { margin:0; color:#415864; font-size:.9rem; line-height:1.58; }
+.public-product-card a { margin-top:18px; color:#0056d2; font-size:.85rem; font-weight:800; }
+.public-product-card a:hover { color:#003c95; text-decoration:underline; }
 .public-contact { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; padding-block:28px; background:#e6f5f1; }
 .public-contact h2 { margin-bottom:6px; }
 .public-contact a { color:#0045a8; font-weight:750; }
@@ -948,6 +963,8 @@ body{background:var(--app-bg)}
 @media (max-width:900px) {
   .public-header { flex-wrap:wrap; gap:12px; padding-block:12px; }
   .public-header nav { order:3; width:100%; }
+  .public-catalogue-heading { align-items:start; flex-direction:column; }
+  .public-product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:700px) {
   .public-hero,.public-service-grid { grid-template-columns:minmax(0,1fr); }
@@ -956,6 +973,8 @@ body{background:var(--app-bg)}
   .public-brand { font-size:.85rem; }
   .public-brand img { width:36px; height:auto; }
   .public-header .public-cta { font-size:.75rem; padding-inline:10px; text-align:center; }
+  .public-product-grid { grid-template-columns:minmax(0,1fr); }
+  .public-product-card > img { height:235px; }
 }
 
 .public-equipment { margin:0; min-width:0; }
