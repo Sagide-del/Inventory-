@@ -345,6 +345,7 @@ const assets = new Map([
   ['/medistra-logo.png',['medistra-logo.png','image/png']],
   ['/medistra-logo-flat.png',['medistra-logo-flat.png','image/png']],
   ['/medistra-logo-original.png',['medistra-logo-original.png','image/png']],
+  ['/google9c2cc643b1b10eac.html',['google9c2cc643b1b10eac.html','text/html; charset=utf-8']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/staff',['index.html','text/html; charset=utf-8']],
   ['/public.css',['public.css','text/css']], ['/public.js',['public.js','text/javascript']],
   ['/home-visit-stock.webp',['home-visit-stock.webp','image/webp']], ['/clinic.webp',['clinic.webp','image/webp']], ['/journal-care.webp',['journal-care.webp','image/webp']],
