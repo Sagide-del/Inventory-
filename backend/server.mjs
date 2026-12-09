@@ -13,6 +13,10 @@ mkdirSync(dirname(filename), {recursive:true});
 const db = new DatabaseSync(filename);
 db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL)');
 db.prepare('INSERT OR IGNORE INTO workspace VALUES (1, ?)').run(JSON.stringify(initialState));
+db.exec("CREATE TABLE IF NOT EXISTS enquiries (id TEXT PRIMARY KEY, kind TEXT NOT NULL, details TEXT NOT NULL, created TEXT NOT NULL, handled INTEGER NOT NULL DEFAULT 0)");
+const addEnquiry = db.prepare('INSERT OR IGNORE INTO enquiries (id,kind,details,created) VALUES (?,?,?,?)');
+const listEnquiries = db.prepare('SELECT * FROM enquiries ORDER BY handled, created DESC LIMIT 250');
+const closeEnquiry = db.prepare('UPDATE enquiries SET handled=1 WHERE id=?');
 const get = db.prepare('SELECT state FROM workspace WHERE id=1');
 const save = db.prepare('UPDATE workspace SET state=? WHERE id=1');
 db.exec('CREATE TABLE IF NOT EXISTS invoice_signing (id INTEGER PRIMARY KEY CHECK(id=1), key BLOB NOT NULL)');
@@ -431,6 +435,21 @@ const server = createServer(async (req,res) => {
     res.setHeader('Set-Cookie',sessionCookie('',0));
     return json(200,{signedIn:false});
   }
+  if (path === '/api/enquiries' && req.method === 'POST') {
+    try {
+      const input = await body(req,6000);
+      if (!['quote','visit'].includes(input.kind)) throw Error('Choose a request type.');
+      const fields = {};
+      for (const [key,max] of Object.entries({name:100,phone:30,organization:120,email:150,subject:240,date:10,notes:300})) {
+        fields[key] = typeof input[key] === 'string' ? input[key].trim() : '';
+        if (fields[key].length > max) throw Error('Check the length of your enquiry.');
+      }
+      if (!fields.name || !fields.subject || !/^\+?[0-9 ()-]{7,30}$/.test(fields.phone) || fields.phone.replace(/\D/g,'').length < 7) throw Error('Enter a name, valid phone number and request.');
+      if (typeof input.id !== 'string' || !/^[a-f0-9-]{36}$/.test(input.id)) throw Error('Invalid request identifier.');
+      addEnquiry.run(input.id,input.kind,JSON.stringify(fields),new Date().toISOString());
+      return json(201,{saved:true});
+    } catch (error) { return json(400,{error:error.message}); }
+  }
   if (path.startsWith('/api/') && !signedIn) return json(401,{error:'Sign in to continue.'});
   if (req.method === 'GET' && path === '/api/files') return json(200,listFiles.all());
   if (req.method === 'GET' && /^\/api\/files\/[a-f0-9-]+$/.test(path)) {
@@ -457,9 +476,18 @@ const server = createServer(async (req,res) => {
       return json(400,{error:error.message});
     }
   }
-  const pdfRequest = /^\/api\/invoices\/(INV-\d+)\/pdf$/.exec(path);
+  if (path === '/api/enquiries' && req.method === 'GET') {
+    return json(200,listEnquiries.all().map(row=>({...row,details:JSON.parse(row.details)})));
+  }
+  const enquiryRequest = /^\/api\/enquiries\/([a-f0-9-]{36})$/.exec(path);
+  if (enquiryRequest && req.method === 'PATCH') {
+    closeEnquiry.run(enquiryRequest[1]);
+    return json(200,{saved:true});
+  }
+  const pdfRequest = /^\/api\/invoices\/(INV-\d+|Q-\d+)\/pdf$/.exec(path);
   if (req.method === 'GET' && pdfRequest) {
-    const invoice = findInvoice(pdfRequest[1]);
+    const id = pdfRequest[1];
+    const invoice = id.startsWith('Q-') ? JSON.parse(get.get().state).quotes.find(quote=>quote.id === id) : findInvoice(id);
     if (!invoice) return json(404,{error:'Invoice not found.'});
     try {
       const billing = invoice.billing || JSON.parse(get.get().state).settings.billing || {};

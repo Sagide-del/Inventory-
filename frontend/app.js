@@ -2,6 +2,7 @@
 
 const $ = selector => document.querySelector(selector);
 let state;
+let enquiries = null;
 let files = [];
 let careVisits = [];
 let patients = [];
@@ -36,7 +37,6 @@ function sessionHeaders(initial) {
 }
 let page = 'Overview';
 const sectionTabs = {
-  Sales:['Quotations','Sales'],
   Payments:['Invoices','Receipts']
 };
 const sectionFor = view => Object.keys(sectionTabs).find(section=>sectionTabs[section].includes(view)) || view;
@@ -115,6 +115,7 @@ function render(motion) {
   $('.shell').classList.toggle('home-care-page',section === 'Home Care');
   $('#title').textContent = section === 'Overview' ? 'Operations overview' : section;
   $('.shell').classList.toggle('overview-page',page === 'Overview');
+  $('.shell').classList.toggle('staff-overview',page === 'Overview');
   $('.shell').classList.toggle('inventory-page',page === 'Inventory');
   $('.shell').classList.toggle('record-page',Boolean(recordFilters[page]));
   $('#workspace-date').textContent = displayDay(today(), {weekday:'short', day:'numeric', month:'long', year:'numeric'});
@@ -142,7 +143,7 @@ function render(motion) {
   const expiryAlerts = products.filter(p=>p.qty > 0 && p.expiry && p.expiry <= offsetDay(today(),30)).length;
   document.querySelector('[data-page="Inventory"]')?.classList.toggle('stock-alert',expiryAlerts > 0);
   const views = {
-    Overview: () => dashboard({products, sales, low, missedCare, recentInvoices:(docs,empty)=>recordRows('Invoices',docs,empty,true)}),
+    Overview: () => enquiryPanel() + dashboard({products, sales, low, missedCare, recentInvoices:(docs,empty)=>recordRows('Invoices',docs,empty,true)}),
     Inventory: () => `<section class="register" aria-label="Product register">
       <div class="register-tools">
         <label class="register-search"><span class="visually-hidden">Search inventory</span><input id="inventory-search" type="search" placeholder="Search name, SKU, barcode or batch" value="${escape(inventoryFilter)}"></label>
@@ -853,7 +854,7 @@ function updateTotal() {
   $('#draft-total').textContent = money(cents);
 }
 
-function documentEditor(isQuote) {
+function documentEditor(isQuote, customerDetails = {}) {
   if (!state.products.length) {
     productEditor('');
     $('#error').textContent = 'Add a product before creating a quotation or sale.';
@@ -862,9 +863,9 @@ function documentEditor(isQuote) {
   const {currency} = state.settings;
   const customers = new Map([...state.quotes, ...state.sales].map(document => [document.customer, document.address]));
   openEditor(isQuote ? 'New quotation' : 'Record sale',
-    grid(input('Customer / organization','customer','text','','required list="saved-customers"'),input('Customer address (optional)','address','text','',''),
-      input('Customer phone (optional)','customerPhone','tel','','maxlength="240"'),
-      input('Customer email (optional)','customerEmail','email','','maxlength="240"')) +
+    grid(input('Customer / organization','customer','text',customerDetails.organization || customerDetails.name,'required list="saved-customers"'),input('Customer address (optional)','address','text','',''),
+      input('Customer phone (optional)','customerPhone','tel',customerDetails.phone,'maxlength="240"'),
+      input('Customer email (optional)','customerEmail','email',customerDetails.email,'maxlength="240"')) +
     '<datalist id="saved-customers">' + [...customers.keys()].sort().map(customer => '<option value="' + escape(customer) + '"></option>').join('') + '</datalist>' +
     '<div id="lines"></div>' + button('Add line','add-line') + '<p>Total <strong id="draft-total"></strong></p>',
     isQuote ? 'Save quotation' : 'Confirm sale', data => {
@@ -933,7 +934,9 @@ async function printDocument(id) {
   const payments = d.payments || [];
   const status = paymentStatus(d);
   const download = $('#preview-download');
-  download.hidden = isQuote;
+  download.hidden = false;
+  $('#preview-whatsapp').hidden = !isQuote;
+  $('#preview-whatsapp').dataset.id = id;
   download.dataset.id = id;
   $('#preview-error').textContent = '';
   $('#paper').innerHTML = `<div class="invoice-heading"><div class="invoice-supplier"><div class="brand invoice-brand">${medistraMark} Medistra Therapeutics</div><strong class="invoice-issuer">${escape(issuer)}</strong><div class="invoice-contact">${contact}</div>${billing.kraPin ? '<div class="invoice-contact">KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
@@ -1056,7 +1059,7 @@ $('#preview-download').addEventListener('click',async event=>{
   $('#preview-error').textContent = '';
   try {
     const response = await fetch('/api/invoices/' + encodeURIComponent(id) + '/pdf',{headers:sessionHeaders()});
-    if (!response.ok) throw Error(response.status === 401 ? 'Sign in again to download this invoice.' : 'Could not download the invoice. Please try again.');
+    if (!response.ok) throw Error(response.status === 401 ? 'Sign in again to download this document.' : 'Could not download the document. Please try again.');
     const url = URL.createObjectURL(await response.blob());
     const link = document.createElement('a');
     link.href = url;
@@ -1070,6 +1073,20 @@ $('#preview-download').addEventListener('click',async event=>{
   } finally {
     button.disabled = false;
   }
+});
+$('#preview-whatsapp').addEventListener('click',async event=>{
+  const control = event.currentTarget;
+  const quote = state.quotes.find(item=>item.id === control.dataset.id);
+  if (!quote) return;
+  $('#preview-error').textContent = '';
+  const text = ['Quotation ' + quote.id + ' from Medistra Therapeutics', ...quote.lines.map(line=>
+    line.qty + ' × ' + line.name + ' — ' + money(line.price * line.qty,quote.currency)),
+    'Total: ' + money(total(quote),quote.currency)].join('\n');
+  let phone = String(quote.customerPhone || '').replace(/\D/g,'').replace(/^0(?=\d{9}$)/,'254');
+  if (phone.length === 9 && /^[17]/.test(phone)) phone = '254' + phone;
+  const url = new URL('https://wa.me/' + (phone.length >= 10 && phone.length <= 15 ? phone : ''));
+  url.searchParams.set('text',text);
+  window.open(url.href,'_blank','noopener,noreferrer');
 });
 $('#preview-print').addEventListener('click',()=>window.print());
 
@@ -1113,7 +1130,7 @@ document.addEventListener('click', event => {
     window.scrollTo(0,0);
     if (target.closest('.account-menu')) $('#title').focus();
     if (page === 'Home Care') loadCare();
-    if (page === 'Overview') loadCareSummary();
+    if (page === 'Overview') { loadCareSummary(); loadEnquiries(); }
     if (page === 'Files') api('/api/files').then(result=>{files=result;if(page==='Files') render();}).catch(error=>{$('#content').textContent=error.message;});
     return;
   }
@@ -1159,6 +1176,12 @@ document.addEventListener('click', event => {
     import: importEditor,
     quote: () => documentEditor(true),
     sale: () => documentEditor(false),
+    'refresh-enquiries': loadEnquiries,
+    'enquiry-quote': () => documentEditor(true,enquiries.find(item=>item.id === id)?.details),
+    'handle-enquiry': async () => {
+      try { await api('/api/enquiries/' + encodeURIComponent(id),{method:'PATCH'}); await loadEnquiries(); }
+      catch (error) { window.alert(error.message); }
+    },
     convert: () => convert(id),
     print: () => printDocument(id),
     'record-detail': () => showRecord(id,target.dataset.kind),
@@ -1225,6 +1248,34 @@ async function loadCareSummary() {
   } catch { /* The operations dashboard remains available independently. */ }
 }
 
+function enquiryPanel() {
+  if (!enquiries) return '<section class="staff-inbox panel"><h2>Website enquiries</h2><p role="status">Loading enquiries…</p></section>';
+  const pending = enquiries.filter(item=>!item.handled);
+  return `<section class="staff-inbox panel" aria-labelledby="enquiry-title">
+    <div class="heading"><div><h2 id="enquiry-title">Website enquiries</h2><p>${pending.length} awaiting follow-up</p></div>${button('Refresh','refresh-enquiries')}</div>
+    ${enquiries.length ? `<ul>${enquiries.map(({id,kind,details,created,handled})=>`<li>
+      <details><summary><span><strong>${escape(details.subject)}</strong><small>${kind === 'visit' ? 'Home visit' : 'Quote request'} · ${escape(details.name)}</small></span><small>${shortDate(created.slice(0,10))} · ${handled ? 'Handled' : 'New'}</small></summary>
+      <dl>${Object.entries({Phone:details.phone,Organization:details.organization,Email:details.email,'Preferred date':details.date,'Scheduling notes':details.notes}).filter(([,value])=>value).map(([label,value])=>`<dt>${label}</dt><dd>${escape(value)}</dd>`).join('')}</dl>
+      <div class="enquiry-actions">${kind === 'quote' ? button('Prepare quotation','enquiry-quote',id,true) : ''}${!handled ? button('Mark handled','handle-enquiry',id) : ''}</div></details>
+    </li>`).join('')}</ul>` : '<p>No website enquiries yet.</p>'}
+  </section>`;
+}
+
+async function loadEnquiries() {
+  try {
+    enquiries = await api('/api/enquiries');
+    if (page === 'Overview') render();
+  } catch (error) {
+    const panel = $('.staff-inbox');
+    if (panel) {
+      const message = document.createElement('p');
+      message.setAttribute('role','alert');
+      message.textContent = error.message;
+      panel.replaceChildren(message);
+    }
+  }
+}
+
 async function loadWorkspace(session) {
   const accountName = session.accountName || 'Workspace account';
   $('#sidebar-account-name').textContent = accountName;
@@ -1237,6 +1288,7 @@ async function loadWorkspace(session) {
   $('.shell').hidden = false;
   render();
   loadCareSummary();
+  loadEnquiries();
 }
 
 $('#login-form').addEventListener('submit',async event=>{

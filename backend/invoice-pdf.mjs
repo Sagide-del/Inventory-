@@ -11,7 +11,9 @@ const contactIcons = {
 };
 
 export async function invoicePdf(invoice, billing, logo) {
-  const pdf = new PDFDocument({size:'A4',margin:44,info:{Title:'Invoice ' + invoice.id}});
+  const isQuote = invoice.id.startsWith('Q-');
+  const title = isQuote ? 'Quotation' : 'Invoice';
+  const pdf = new PDFDocument({size:'A4',margin:44,info:{Title:title + ' ' + invoice.id}});
   const chunks = [];
   const output = new Promise((resolve,reject)=>{
     pdf.on('data',chunk=>chunks.push(chunk));
@@ -40,7 +42,7 @@ export async function invoicePdf(invoice, billing, logo) {
   };
 
   pdf.image(logo,left,40,{fit:[75,53]});
-  pdf.font('Helvetica-Bold').fontSize(28).fillColor(blue).text('Invoice',left,52,{width,align:'right'});
+  pdf.font('Helvetica-Bold').fontSize(28).fillColor(blue).text(title,left,52,{width,align:'right'});
   pdf.fontSize(11).fillColor(ink).text(invoice.id,{width,align:'right'});
   pdf.y = 105;
   paragraph(invoice.business,15,ink,true);
@@ -51,7 +53,7 @@ export async function invoicePdf(invoice, billing, logo) {
   pdf.moveDown();
   rule();
   pdf.moveDown();
-  paragraph('Issued ' + invoice.date + '  |  ' + (invoice.paid ? 'Paid' : received ? 'Part paid' : 'Unpaid'),10,blue,true);
+  paragraph('Issued ' + invoice.date + (isQuote ? '' : '  |  ' + (invoice.paid ? 'Paid' : received ? 'Part paid' : 'Unpaid')),10,blue,true);
   pdf.moveDown();
   paragraph('Billed to',9,blue,true);
   paragraph(invoice.customer,13,ink,true);
@@ -93,7 +95,7 @@ export async function invoicePdf(invoice, billing, logo) {
   }
   ensureSpace(90);
   pdf.moveDown();
-  for (const [label,value] of [['Invoice total',total],['Amount received',received],['Balance due',balance]]) {
+  for (const [label,value] of (isQuote ? [['Quotation total',total]] : [['Invoice total',total],['Amount received',received],['Balance due',balance]])) {
     pdf.font('Helvetica-Bold').fontSize(11).fillColor(label === 'Balance due' ? blue : ink)
       .text(label + '   ' + amount(value),left,pdf.y,{width,align:'right'});
     pdf.moveDown(.45);
@@ -105,7 +107,7 @@ export async function invoicePdf(invoice, billing, logo) {
     paragraph('Payments received',12,blue,true);
     for (const payment of payments) paragraph([payment.date,payment.mode,payment.reference,amount(payment.amount)].filter(Boolean).join('  |  '));
   }
-  if (balance > 0) {
+  if (!isQuote && balance > 0) {
     const details = [
       billing.mpesaType && ['M-Pesa ' + billing.mpesaType,billing.mpesaNumber,billing.mpesaType === 'Paybill' && 'Account ' + (billing.mpesaAccount || invoice.id)].filter(Boolean).join('  |  '),
       billing.bankAccountNumber && ['Bank transfer',billing.bankName,billing.bankAccountName,'Account ' + billing.bankAccountNumber,billing.bankBranch].filter(Boolean).join('  |  '),

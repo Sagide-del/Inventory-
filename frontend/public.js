@@ -1,7 +1,9 @@
 'use strict';
 
 for (const form of document.querySelectorAll('[data-whatsapp]')) {
-  form.addEventListener('submit', event => {
+  let requestId;
+  form.addEventListener('input', () => { requestId = undefined; });
+  form.addEventListener('submit', async event => {
     event.preventDefault();
     const fields = Array.from(new FormData(form), ([label, value]) => [label, value.trim()]);
     const blankRequired = Array.from(form.querySelectorAll('[required]')).find(field => !field.value.trim());
@@ -10,11 +12,27 @@ for (const form of document.querySelectorAll('[data-whatsapp]')) {
       blankRequired.reportValidity();
       return;
     }
-    const message = ['Hello Medistra Therapeutics,', form.dataset.whatsapp,
-      ...fields.filter(([, value]) => value).map(([label, value]) => label + ': ' + value)].join('\n');
-    const url = new URL('https://wa.me/254716548182');
-    url.searchParams.set('text', message);
-    window.location.assign(url.href);
+    const data = Object.fromEntries(fields);
+    const status = form.querySelector('[role="status"]');
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    status.textContent = 'Sending request…';
+    try {
+      requestId ||= crypto.randomUUID();
+      const response = await fetch('/api/enquiries',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:requestId,kind:data['Care type'] ? 'visit' : 'quote',name:data.Name,
+          phone:data['Phone number'],organization:data['Organization / facility'],email:data.Email,
+          subject:data['Care type'] || data['Equipment needed'],date:data['Preferred date'],notes:data['Scheduling notes']})});
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || 'Could not send your request.');
+      form.reset();
+      requestId = undefined;
+      status.textContent = 'Request received by Medistra.';
+    } catch(error) {
+      status.textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
   });
 }
 

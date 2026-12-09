@@ -1254,3 +1254,26 @@ body{background:var(--app-bg)}
   body:has(#document-preview[open]) { display:block; }
   #document-preview[open] { inset:auto; }
 }
+
+.staff-inbox { margin-bottom:18px; border-top:3px solid var(--medistra-blue); }
+.staff-inbox h2 { margin:0; }
+.staff-inbox .heading p,.staff-inbox summary small { color:#475569; margin:4px 0 0; }
+.staff-inbox ul { list-style:none; margin:0; padding:0; }
+.staff-inbox li { border-top:1px solid var(--line); }
+.staff-inbox summary { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:12px 2px; cursor:pointer; }
+.staff-inbox summary span { display:grid; min-width:0; overflow-wrap:anywhere; }
+.staff-inbox dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 14px; overflow-wrap:anywhere; }
+.staff-inbox dd { margin:0; }
+.enquiry-actions { display:flex; flex-wrap:wrap; gap:8px; padding-bottom:12px; }
+@media (max-width:480px) {
+  .workspace-nav button[data-page="Quotations"] span { font-size:.62rem; }
+}
+.staff-overview .workspace-heading h1 { letter-spacing:-.035em; }
+.staff-overview #content { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+.staff-overview .staff-inbox { margin:0; }
+@media (min-width:1240px) {
+  .staff-overview #content { grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr); align-items:start; gap:18px; }
+  .staff-overview .staff-inbox { grid-column:2; grid-row:1; }
+  .staff-overview .operations-dashboard { grid-column:1; grid-row:1; min-width:0; }
+  .staff-overview .operations-registers { grid-template-columns:minmax(0,1fr); }
+}
