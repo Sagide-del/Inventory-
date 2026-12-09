@@ -513,8 +513,9 @@ document.addEventListener('submit',async event=>{
 
 function patientEditor(id) {
   const patient = patients.find(item=>item.id === id);
+  const newClient = page === 'Clients' && !patient;
   const patientFields = '<div class="patient-form-grid">' +
-    input('Patient name','name','text',patient?.name,'required maxlength="160"') +
+    input(newClient ? 'Client name' : 'Patient name','name','text',patient?.name,'required maxlength="160"') +
     input('Phone (optional)','phone','tel',patient?.phone,'maxlength="48"') +
     input('Email (optional)','email','email',patient?.email,'maxlength="240"') +
     input('Age in years','age','number',patient?.age,'required min="0" max="130" step="1"') +
@@ -523,16 +524,16 @@ function patientEditor(id) {
     ).join('') + '</select></label></div>' +
     '<label class="field-full">Primary condition<textarea name="primaryCondition" rows="3" maxlength="2000" placeholder="Diagnosis or ongoing clinical condition">' +
     escape(patient?.primary_condition || '') + '</textarea></label>';
-  const initialVisit = patient ? '' : '<fieldset class="initial-visit"><legend>Initial home care visit</legend><p class="form-intro">Record the first clinical visit now. The patient profile and visit note will be created together.</p>' + grid(
+  const initialVisit = patient || newClient ? '' : '<fieldset class="initial-visit"><legend>Initial home care visit</legend><p class="form-intro">Record the first clinical visit now. The patient profile and visit note will be created together.</p>' + grid(
     input('Visit date','visitDate','date',today(),'required max="' + today() + '"'),
     serviceSelect(),
     input('Service charges (' + escape(state.settings.currency) + ')','charges','number','','required min="0.01" step="0.01"'),
     input('Additional charges (' + escape(state.settings.currency) + ')','additional','number',0,'required min="0" step="0.01"')
   ) + '<label>Diagnosis / clinical details<textarea name="diagnosis" rows="3" maxlength="2000" placeholder="Clinical assessment for this visit"></textarea></label><label>Additional notes<textarea name="notes" rows="3" maxlength="2000" placeholder="Care notes, observations, or follow-up instructions"></textarea></label></fieldset>';
-  const fields = patient ? patientFields : '<div class="intake-tabs" role="tablist" aria-label="Patient intake sections"><button type="button" role="tab" aria-selected="true" aria-controls="intake-patient" data-intake-tab="patient">Patient details</button><button type="button" role="tab" aria-selected="false" aria-controls="intake-visit" data-intake-tab="visit">Initial home care</button></div><section id="intake-patient" class="patient-intake-pane" role="tabpanel">' + patientFields + '</section><section id="intake-visit" class="patient-intake-pane" role="tabpanel" hidden>' + initialVisit + '</section>';
-  openEditor(patient ? 'Edit patient' : 'Add patient & initial visit',fields,patient ? 'Save patient' : 'Save patient & visit',async data=>{
+  const fields = patient || newClient ? patientFields : '<div class="intake-tabs" role="tablist" aria-label="Patient intake sections"><button type="button" role="tab" aria-selected="true" aria-controls="intake-patient" data-intake-tab="patient">Patient details</button><button type="button" role="tab" aria-selected="false" aria-controls="intake-visit" data-intake-tab="visit">Initial home care</button></div><section id="intake-patient" class="patient-intake-pane" role="tabpanel">' + patientFields + '</section><section id="intake-visit" class="patient-intake-pane" role="tabpanel" hidden>' + initialVisit + '</section>';
+  openEditor(patient ? 'Edit patient' : newClient ? 'Add client' : 'Add patient & initial visit',fields,patient ? 'Save patient' : newClient ? 'Save client' : 'Save patient & visit',async data=>{
     const values = Object.fromEntries(data);
-    if (!patient) values.initialVisit = {date:data.get('visitDate'),service:data.get('service'),charges:Math.round(Number(data.get('charges')) * 100),additional:Math.round(Number(data.get('additional')) * 100),diagnosis:data.get('diagnosis'),notes:data.get('notes'),products:[]};
+    if (!patient && !newClient) values.initialVisit = {date:data.get('visitDate'),service:data.get('service'),charges:Math.round(Number(data.get('charges')) * 100),additional:Math.round(Number(data.get('additional')) * 100),diagnosis:data.get('diagnosis'),notes:data.get('notes'),products:[]};
     const result = await api(patient ? '/api/patients/' + encodeURIComponent(patient.id) : '/api/patients',{
       method:patient ? 'PATCH' : 'POST',
       headers:{'Content-Type':'application/json'},
@@ -545,7 +546,7 @@ function patientEditor(id) {
     if (!patient && page !== 'Clients') page = 'Home Care';
     render();
   });
-  if (!patient) {
+  if (!patient && !newClient) {
     $('#fields').addEventListener('click',event=>{
       const tab = event.target.closest('[data-intake-tab]');
       if (!tab) return;
@@ -1169,7 +1170,7 @@ document.addEventListener('click', event => {
     // A workspace destination can contain subtabs.  The sidebar must still
     // take the user to its default view when they are currently on a sibling.
     const destination = selected === 'Payments' ? 'Invoices' : selected;
-    if (page === destination) return;
+    if (page === destination && destination !== 'Clients') return;
     if (destination === 'Clients') { careFilter = 'All'; patientPage = 0; careSearch = ''; selectedPatientId = ''; }
     page = destination;
     render('page');
