@@ -374,3 +374,8 @@
   .shell.home-care-page > .appbar .workspace-menu-trigger { top:22px; }
   .shell.home-care-page .workspace-title { margin-left:45px; }
 }
+
+.medistra-article { width:100%; padding:clamp(20px,6vw,72px); min-height:100vh; }
+.medistra-article article { max-width:70ch; margin:24px 0; }
+.medistra-article p { line-height:1.65; }
+.medistra-article-links { display:grid; gap:12px; padding-left:20px; }

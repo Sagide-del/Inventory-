@@ -323,6 +323,13 @@ function billCareVisits(input) {
 
 const frontend = fileURLToPath(new URL('../frontend', import.meta.url));
 const assets = new Map([
+  ['/favicon.png', ['favicon.png', 'image/png']],
+  ['/robots.txt', ['robots.txt', 'text/plain']],
+  ['/sitemap.xml', ['sitemap.xml', 'application/xml']],
+  ['/blog/home-care-eldoret', ['home-care-eldoret.html', 'text/html; charset=utf-8']],
+  ['/blog/wound-care-supplies-eldoret', ['wound-care-supplies-eldoret.html', 'text/html; charset=utf-8']],
+  ['/blog/mobility-equipment-eldoret', ['mobility-equipment-eldoret.html', 'text/html; charset=utf-8']],
+  ['/blog/safe-equipment-enquiries', ['safe-equipment-enquiries.html', 'text/html; charset=utf-8']],
   ['/sonoscape-cutout.webp',['sonoscape-cutout.webp','image/webp']], ['/imaging-cart-cutout.webp',['imaging-cart-cutout.webp','image/webp']],
   ['/vac-kit-cutout.webp',['vac-kit-cutout.webp','image/webp']],
   ['/vac-system-kit.png',['vac-system-kit.png','image/png']],
@@ -552,6 +559,7 @@ const server = createServer(async (req,res) => {
   }
   if (req.method === 'GET' && assets.has(path)) {
     const [file,type] = assets.get(path);
+    if (path === '/staff') res.setHeader('X-Robots-Tag','noindex');
     return res.writeHead(200,{'Content-Type':type}).end(readFileSync(resolve(frontend,file)));
   }
   return json(404,{error:'Page not found.'});

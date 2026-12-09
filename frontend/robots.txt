@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /staff
+Disallow: /api/
+Sitemap: https://medistratherapeutics.co.ke/sitemap.xml
