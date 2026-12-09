@@ -6,6 +6,9 @@ let enquiries = null;
 let files = [];
 let careVisits = [];
 let patients = [];
+let careRequest = 0;
+let careLoading = false;
+let careError = "";
 let careAppointments = [];
 let careView = 'list';
 let careDay = '';
@@ -137,7 +140,8 @@ function render(motion) {
     Files: button('Upload file','upload','',true),
     Settings: ''
   };
-  $('#actions').innerHTML = controls[page];
+  const carePage = page === 'Home Care' || page === 'Clients';
+  $('#actions').innerHTML = carePage && (careLoading || careError) ? '' : controls[page];
   const products = state.products;
   const sales = [...state.sales].reverse();
   const low = products.filter(p => p.assetType !== 'Rental' && p.qty <= (p.reorder ?? 5));
@@ -175,7 +179,10 @@ function render(motion) {
   const toggle = tabs ? `<div class="section-tabs" role="group" aria-label="${section} views">${tabs.map(tab=>
     `<button type="button" data-view="${tab}" aria-pressed="${tab === page}">${tab}</button>`
   ).join('')}</div>` : '';
-  $('#content').innerHTML = toggle + views[page]();
+  const careStatus = carePage && (careLoading
+    ? '<p class="panel" role="status">Loading client and visit records…</p>'
+    : careError && `<section class="panel"><p role="alert">${escape(careError)}</p>${button('Retry','care-retry')}</section>`);
+  $('#content').innerHTML = toggle + (careStatus || views[page]());
   if (motion === 'page') animateChange($('#content'), [
     {opacity:.68, transform:'translateY(5px)'}, {opacity:1, transform:'translateY(0)'}
   ], 190);
@@ -1170,18 +1177,26 @@ document.addEventListener('click', event => {
     // A workspace destination can contain subtabs.  The sidebar must still
     // take the user to its default view when they are currently on a sibling.
     const destination = selected === 'Payments' ? 'Invoices' : selected;
-    if (page === destination && destination !== 'Clients') return;
-    if (destination === 'Clients') { careFilter = 'All'; patientPage = 0; careSearch = ''; selectedPatientId = ''; }
+    const careDestination = destination === 'Clients' || destination === 'Home Care';
+    if (page === destination && !careDestination) return;
+    if (careDestination) {
+      careFilter = 'All';
+      patientPage = 0;
+      careSearch = '';
+      selectedPatientId = '';
+      if (destination === 'Home Care') careView = 'list';
+    }
     page = destination;
-    render('page');
+    if (careDestination) loadCare();
+    else render('page');
     window.scrollTo(0,0);
     if (target.closest('.account-menu')) $('#title').focus();
-    if (page === 'Home Care' || page === 'Clients') loadCare();
     if (page === 'Overview') { loadCareSummary(); loadEnquiries(); }
     if (page === 'Files') api('/api/files').then(result=>{files=result;if(page==='Files') render();}).catch(error=>{$('#content').textContent=error.message;});
     return;
   }
   const actions = {
+    'care-retry': () => loadCare(),
     'care-edit': () => patientEditor(),
     'patient-new': () => patientEditor(),
     'patient-edit': () => patientEditor(id),
@@ -1194,7 +1209,7 @@ document.addEventListener('click', event => {
       const appointment = careAppointments.find(item=>item.id === id);
       if (appointment) careEditor(appointment.patient_id,id);
     },
-    'care-missed': () => { page = 'Home Care'; careView = 'calendar'; selectedPatientId = ''; render('page'); loadCare(true); },
+    'care-missed': () => { page = 'Home Care'; careView = 'calendar'; selectedPatientId = ''; loadCare(true); },
     'care-filter': () => { careFilter = id; patientPage = 0; render(); $('[data-action="care-filter"][data-id="' + id + '"]').focus(); },
     'patient-tab': () => { patientTab = id; render(); $('[data-action="patient-tab"][data-id="' + id + '"]').focus(); },
     'patient-profile': () => { selectedPatientId = id; patientTab = 'Visit history'; patientMonth = ''; render('page'); $('.patient-profile h2')?.focus(); },
@@ -1270,7 +1285,7 @@ document.addEventListener('click', event => {
       $('[data-action=range][data-id="' + id + '"]').focus();
     },
     'inspect-stock': () => { inventoryFilter = id; inventoryStatus = 'all'; page = 'Inventory'; render('page'); $('#inventory-search').focus(); },
-    'overview-care': () => { page = 'Home Care'; careView = 'list'; careFilter = 'Overdue'; patientPage = 0; selectedPatientId = ''; render('page'); loadCare(); },
+    'overview-care': () => { page = 'Home Care'; careView = 'list'; careFilter = 'Overdue'; patientPage = 0; selectedPatientId = ''; loadCare(); },
     invoices: () => { page = 'Invoices'; render('page'); $('#title').focus(); },
     'add-line': addLine,
     'remove-line': () => { target.closest('.line').remove(); updateTotal(); }
@@ -1278,12 +1293,24 @@ document.addEventListener('click', event => {
   actions[action]?.();
 });
 async function loadCare(showMissed = false) {
+  const request = ++careRequest;
+  const onCarePage = () => page === 'Home Care' || page === 'Clients';
+  careLoading = true;
+  careError = '';
+  if (onCarePage()) render();
   try {
-    [patients,careAppointments] = await Promise.all([api('/api/patients'),api('/api/care/schedule')]);
-    if (showMissed) careDay = careAppointments.find(item=>item.status === 'missed')?.date || today();
-    if (page === 'Home Care' || page === 'Clients') render();
+    const [records, appointments] = await Promise.all([api('/api/patients'),api('/api/care/schedule')]);
+    if (request !== careRequest) return;
+    patients = records;
+    careAppointments = appointments;
+    if (showMissed && page === 'Home Care') careDay = careAppointments.find(item=>item.status === 'missed')?.date || today();
   } catch (error) {
-    if (page === 'Home Care' || page === 'Clients') $('#content').textContent = error.message;
+    if (request === careRequest) careError = error.message;
+  } finally {
+    if (request === careRequest) {
+      careLoading = false;
+      if (onCarePage()) render();
+    }
   }
 }
 
