@@ -369,7 +369,7 @@ h1,h2,h3,.card strong,.chart-value,.gauge strong{font-family:var(--folio-type);l
 .metric-spark{display:block;width:64px;height:24px;margin-top:auto;color:#3c7050}
 @media screen and (max-width:860px){
   .appbar{grid-template-columns:minmax(0,1fr) auto;padding:8px 16px;border-bottom:1px solid #e8e3dc}
-  .appbar nav.workspace-nav{position:fixed;z-index:7;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;width:100%;padding:5px 5px calc(5px + env(safe-area-inset-bottom));border:0;border-top:1px solid #e6ddd1;border-radius:0;background:#fffefa;box-shadow:0 -8px 24px #30201812}
+  .appbar nav.workspace-nav{position:fixed;z-index:7;inset:auto 0 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;width:100%;padding:5px 5px calc(5px + env(safe-area-inset-bottom));border:0;border-top:1px solid #e6ddd1;border-radius:0;background:#fffefa;box-shadow:0 -8px 24px #30201812}
   .workspace-nav .desktop-nav-item{display:none}
   .appbar nav.workspace-nav button{min-width:0;min-height:50px;display:grid;grid-template-rows:18px 13px;place-content:center;justify-items:center;gap:3px;padding:3px 1px;border-radius:9px;line-height:13px;font-size:.6875rem}
   .appbar nav.workspace-nav .desktop-nav-item{display:none}
@@ -676,7 +676,7 @@ body{background:var(--app-bg)}
   .shell > .account-menu { right: 15px; top: 7px; }
   .shell .workspace-heading { padding-right: 0; }
   .appbar .brand { padding-right: 44px; }
-  .appbar nav.workspace-nav { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .appbar nav.workspace-nav { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); }
   .appbar nav.workspace-nav button {
     flex-direction: column;
     justify-content: center;
@@ -1277,3 +1277,16 @@ body{background:var(--app-bg)}
   .staff-overview .operations-dashboard { grid-column:1; grid-row:1; min-width:0; }
   .staff-overview .operations-registers { grid-template-columns:minmax(0,1fr); }
 }
+
+.clients-layout { display:grid; gap:24px; }
+.clients-layout > * { min-width:0; }
+@media (min-width:1100px) {
+  .clients-layout { grid-template-columns:minmax(260px, 1fr) minmax(0, 2fr); align-items:start; }
+  .clients-layout .patient-row { grid-template-columns:38px minmax(0,1fr) 12px; }
+  .clients-layout .patient-row .record-value { display:none; }
+}
+@media (max-width:1099px) {
+  .clients-layout.has-profile > .record-register { display:none; }
+  .clients-layout:not(.has-profile) > .record-empty { display:none; }
+}
+.enquiry-actions a.secondary { display:inline-flex; align-items:center; text-decoration:none; }

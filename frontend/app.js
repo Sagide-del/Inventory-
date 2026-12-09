@@ -132,6 +132,7 @@ function render(motion) {
     Sales: button('Record sale', 'sale', '', true),
     Invoices: '',
     Receipts: '',
+    Clients: button('Add client','patient-new','',true),
     'Home Care': selectedPatientId ? '' : careView === 'calendar' ? button('Schedule visit','care-schedule','',true) : button('Add patient','patient-new','',true),
     Files: button('Upload file','upload','',true),
     Settings: ''
@@ -157,6 +158,7 @@ function render(motion) {
     Sales: () => recordRegister('Sales'),
     Invoices: () => recordRegister('Invoices'),
     Receipts: () => receiptsRegister(),
+    Clients: () => clientsView(),
     'Home Care': () => homeCareView(),
     Files: () => panel('Business files', table(['File','Size','Added',''],files.map(file => [
       escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
@@ -386,8 +388,18 @@ function homeCareView() {
     <button type="button" data-action="care-view" data-id="list" aria-pressed="${careView === 'list'}">Patient list</button>
     <button type="button" data-action="care-view" data-id="calendar" aria-pressed="${careView === 'calendar'}">Calendar</button></div>`;
   if (careView === 'calendar') return toggle + `<div class="record-tools"><label class="register-search"><span class="visually-hidden">Search appointments</span><input id="calendar-search" type="search" placeholder="Search patient or service" value="${escape(calendarSearch)}"></label></div><div id="calendar-results">${careCalendar()}</div>`;
-  return toggle + `<section class="record-register" aria-label="Patients"><div class="record-tools">
-    <label class="register-search"><span class="visually-hidden">Search patients</span><input id="care-search" type="search" placeholder="Search patient, phone or primary condition" value="${escape(careSearch)}"></label></div>
+  return toggle + clientRegister();
+}
+
+function clientsView() {
+  const hasProfile = patients.some(patient => patient.id === selectedPatientId);
+  return `<div class="clients-layout ${hasProfile ? 'has-profile' : ''}">${clientRegister()}${hasProfile ? patientProfile(selectedPatientId) : '<div class="record-empty">Select a client to view their care and billing history.</div>'}</div>`;
+}
+
+function clientRegister() {
+  const label = page === 'Clients' ? 'clients' : 'patients';
+  return `<section class="record-register" aria-label="${label}"><div class="record-tools">
+    <label class="register-search"><span class="visually-hidden">Search ${label}</span><input id="care-search" type="search" placeholder="Search name, phone or primary condition" value="${escape(careSearch)}"></label></div>
     <div class="record-filters" aria-label="Filter patients">${['All','Upcoming','Overdue','Unbilled visits'].map(filter=>
     `<button type="button" data-action="care-filter" data-id="${filter}" aria-pressed="${careFilter === filter}">${filter}</button>`).join('')}</div><div id="care-results">${careRows()}</div></section>`;
 }
@@ -445,7 +457,7 @@ function patientProfile(id) {
   }).join('') || '<p class="empty">No visits yet.</p>';
   const tabs = `<div class="section-tabs" aria-label="Patient record views">${['Visit history','Billing'].map(tab=>
     `<button type="button" data-action="patient-tab" data-id="${tab}" aria-pressed="${patientTab === tab}">${tab}</button>`).join('')}</div>`;
-  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All patients</button><header><div><h2 tabindex="-1">${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + (careTime(next.time) ? ' · ' + careTime(next.time) : '') : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(clinicalText(patient.primary_condition) || 'Not recorded')}</strong></p></div><div class="patient-actions">${button('<span aria-hidden="true">+</span> Log new visit','patient-visit',patient.id,true)}<div class="patient-secondary-actions">${button('<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/></svg> Schedule visit','care-schedule',patient.id)}${button('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3z"/></svg> Edit patient','patient-edit',patient.id)}</div></div></header>${tabs}${patientTab === 'Billing' ? patientBilling(patient) : `<h3>Visit calendar</h3>${patientCalendar}<h3>Visit timeline</h3><div class="care-timeline">${timeline}</div>`}</section>`;
+  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All ${page === 'Clients' ? 'clients' : 'patients'}</button><header><div><h2 tabindex="-1">${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + (careTime(next.time) ? ' · ' + careTime(next.time) : '') : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(clinicalText(patient.primary_condition) || 'Not recorded')}</strong></p></div><div class="patient-actions">${button('<span aria-hidden="true">+</span> Log new visit','patient-visit',patient.id,true)}<div class="patient-secondary-actions">${button('<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/></svg> Schedule visit','care-schedule',patient.id)}${button('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3z"/></svg> Edit patient','patient-edit',patient.id)}</div></div></header>${tabs}${patientTab === 'Billing' ? patientBilling(patient) : `<h3>Visit calendar</h3>${patientCalendar}<h3>Visit timeline</h3><div class="care-timeline">${timeline}</div>`}</section>`;
 }
 function visitProducts(visit) {
   return JSON.parse(visit.products || '[]').map(product=>{
@@ -530,7 +542,7 @@ function patientEditor(id) {
     if (result.state) state = result.state;
     if (result.schedule) { careAppointments = result.schedule; missedCare = careAppointments.filter(item=>item.status === 'missed').length; }
     selectedPatientId = result.patient.id;
-    if (!patient) page = 'Home Care';
+    if (!patient && page !== 'Clients') page = 'Home Care';
     render();
   });
   if (!patient) {
@@ -955,6 +967,21 @@ async function printDocument(id) {
       escape(p.date),escape(p.mode),escape(p.reference || '—'),money(p.amount,d.currency)]),'') : '') +
     (!isQuote && balance(d) > 0 ? invoicePaymentDetails(billing,id,d.paymentInstructions) : '');
   $('#document-preview').showModal();
+  previewPdf = null;
+  if (!isQuote) return;
+  const share = $('#preview-whatsapp');
+  const shareStatus = $('#preview-error');
+  share.disabled = true;
+  const pending = {id};
+  previewPdf = pending;
+  fetchDocumentPdf(id).then(file => {
+    if (previewPdf !== pending) return;
+    pending.file = file;
+    share.disabled = false;
+    if (!shareStatus.textContent && navigator.canShare?.({files:[file]})) shareStatus.textContent = 'Choose WhatsApp and select the client in your phone’s share menu.';
+  }).catch(() => {
+    if (previewPdf === pending && !shareStatus.textContent) shareStatus.textContent = 'The PDF could not be prepared for sharing. Use Download PDF to retry, then attach it in WhatsApp.';
+  });
 }
 
 async function loadCompanyLogo(slot,id,business) {
@@ -1052,41 +1079,59 @@ function fileEditor() {
 
 $('#record-close').addEventListener('click',()=>$('#record-detail').close());
 $('#preview-close').addEventListener('click',()=>$('#document-preview').close());
+let previewPdf;
+
+async function fetchDocumentPdf(id) {
+  const response = await fetch('/api/invoices/' + encodeURIComponent(id) + '/pdf',{headers:sessionHeaders()});
+  if (!response.ok) throw Error(response.status === 401 ? 'Sign in again to download this document.' : 'Could not download the document. Please try again.');
+  return new File([await response.blob()], 'Medistra-' + id + '.pdf', {type:'application/pdf'});
+}
+
+function downloadPdf(file) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+
 $('#preview-download').addEventListener('click',async event=>{
-  const button = event.currentTarget;
-  const {id} = button.dataset;
-  button.disabled = true;
+  const control = event.currentTarget;
+  const {id} = control.dataset;
+  control.disabled = true;
   $('#preview-error').textContent = '';
   try {
-    const response = await fetch('/api/invoices/' + encodeURIComponent(id) + '/pdf',{headers:sessionHeaders()});
-    if (!response.ok) throw Error(response.status === 401 ? 'Sign in again to download this document.' : 'Could not download the document. Please try again.');
-    const url = URL.createObjectURL(await response.blob());
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'Medistra-' + id + '.pdf';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    downloadPdf(await fetchDocumentPdf(id));
   } catch (error) {
     $('#preview-error').textContent = error.message;
   } finally {
-    button.disabled = false;
+    control.disabled = false;
   }
 });
+
 $('#preview-whatsapp').addEventListener('click',async event=>{
   const control = event.currentTarget;
   const quote = state.quotes.find(item=>item.id === control.dataset.id);
-  if (!quote) return;
-  $('#preview-error').textContent = '';
-  const text = ['Quotation ' + quote.id + ' from Medistra Therapeutics', ...quote.lines.map(line=>
-    line.qty + ' × ' + line.name + ' — ' + money(line.price * line.qty,quote.currency)),
-    'Total: ' + money(total(quote),quote.currency)].join('\n');
-  let phone = String(quote.customerPhone || '').replace(/\D/g,'').replace(/^0(?=\d{9}$)/,'254');
-  if (phone.length === 9 && /^[17]/.test(phone)) phone = '254' + phone;
-  const url = new URL('https://wa.me/' + (phone.length >= 10 && phone.length <= 15 ? phone : ''));
-  url.searchParams.set('text',text);
-  window.open(url.href,'_blank','noopener,noreferrer');
+  const file = previewPdf?.file;
+  if (!quote || previewPdf?.id !== quote.id || !file) return;
+  const status = $('#preview-error');
+  const shareData = {files:[file]};
+  if (navigator.share && navigator.canShare?.(shareData)) {
+    try {
+      status.textContent = '';
+      await navigator.share(shareData);
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  const phone = whatsappPhone(quote.customerPhone);
+  const message = 'Hello, please find your Medistra Therapeutics quotation ' + quote.id + ' attached.';
+  downloadPdf(file);
+  status.innerHTML = `PDF downloaded. <a href="${escape(whatsappLink(phone,message))}" target="_blank" rel="noopener noreferrer">Open WhatsApp</a>, then attach ${escape(file.name)} and send it.`;
 });
 $('#preview-print').addEventListener('click',()=>window.print());
 
@@ -1125,11 +1170,12 @@ document.addEventListener('click', event => {
     // take the user to its default view when they are currently on a sibling.
     const destination = selected === 'Payments' ? 'Invoices' : selected;
     if (page === destination) return;
+    if (destination === 'Clients') { careFilter = 'All'; patientPage = 0; careSearch = ''; selectedPatientId = ''; }
     page = destination;
     render('page');
     window.scrollTo(0,0);
     if (target.closest('.account-menu')) $('#title').focus();
-    if (page === 'Home Care') loadCare();
+    if (page === 'Home Care' || page === 'Clients') loadCare();
     if (page === 'Overview') { loadCareSummary(); loadEnquiries(); }
     if (page === 'Files') api('/api/files').then(result=>{files=result;if(page==='Files') render();}).catch(error=>{$('#content').textContent=error.message;});
     return;
@@ -1234,9 +1280,9 @@ async function loadCare(showMissed = false) {
   try {
     [patients,careAppointments] = await Promise.all([api('/api/patients'),api('/api/care/schedule')]);
     if (showMissed) careDay = careAppointments.find(item=>item.status === 'missed')?.date || today();
-    if (page === 'Home Care') render();
+    if (page === 'Home Care' || page === 'Clients') render();
   } catch (error) {
-    if (page === 'Home Care') $('#content').textContent = error.message;
+    if (page === 'Home Care' || page === 'Clients') $('#content').textContent = error.message;
   }
 }
 
@@ -1248,6 +1294,27 @@ async function loadCareSummary() {
   } catch { /* The operations dashboard remains available independently. */ }
 }
 
+function whatsappPhone(value) {
+  let phone = String(value || '').replace(/\D/g,'').replace(/^0(?=\d{9}$)/,'254');
+  if (/^[17]\d{8}$/.test(phone)) phone = '254' + phone;
+  return /^[1-9]\d{9,14}$/.test(phone) ? phone : '';
+}
+
+function whatsappLink(phone, message) {
+  const url = new URL('https://wa.me/' + phone);
+  url.searchParams.set('text',message);
+  return url.href;
+}
+
+function enquiryReply(kind, details) {
+  const phone = whatsappPhone(details.phone);
+  const message = kind === 'visit'
+    ? 'Hello, this is Medistra Therapeutics. Thank you for requesting a home visit. When is a good time for us to call to discuss availability?'
+    : 'Hello, this is Medistra Therapeutics. Thank you for requesting a quotation. We are following up on your enquiry.';
+  return phone ? `<a class="secondary" href="${escape(whatsappLink(phone,message))}" target="_blank" rel="noopener noreferrer">Reply via WhatsApp</a>
+    <a class="secondary" href="tel:+${phone}">Call client</a>` : '';
+}
+
 function enquiryPanel() {
   if (!enquiries) return '<section class="staff-inbox panel"><h2>Website enquiries</h2><p role="status">Loading enquiries…</p></section>';
   const pending = enquiries.filter(item=>!item.handled);
@@ -1256,7 +1323,7 @@ function enquiryPanel() {
     ${enquiries.length ? `<ul>${enquiries.map(({id,kind,details,created,handled})=>`<li>
       <details><summary><span><strong>${escape(details.subject)}</strong><small>${kind === 'visit' ? 'Home visit' : 'Quote request'} · ${escape(details.name)}</small></span><small>${shortDate(created.slice(0,10))} · ${handled ? 'Handled' : 'New'}</small></summary>
       <dl>${Object.entries({Phone:details.phone,Organization:details.organization,Email:details.email,'Preferred date':details.date,'Scheduling notes':details.notes}).filter(([,value])=>value).map(([label,value])=>`<dt>${label}</dt><dd>${escape(value)}</dd>`).join('')}</dl>
-      <div class="enquiry-actions">${kind === 'quote' ? button('Prepare quotation','enquiry-quote',id,true) : ''}${!handled ? button('Mark handled','handle-enquiry',id) : ''}</div></details>
+      <div class="enquiry-actions">${enquiryReply(kind,details)}${kind === 'quote' ? button('Prepare quotation','enquiry-quote',id,true) : ''}${!handled ? button('Mark handled','handle-enquiry',id) : ''}</div></details>
     </li>`).join('')}</ul>` : '<p>No website enquiries yet.</p>'}
   </section>`;
 }
