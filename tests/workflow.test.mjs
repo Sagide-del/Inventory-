@@ -41,10 +41,11 @@ test('inventory import, quotations, sale allocation, restart and invoice payment
     assert.equal(imageResponse.status,201);
     const image = await imageResponse.json();
     const pictured = await action({type:'product',product:{name:'Featured gloves',sku:'PIC-GLV',unit:'Box',price:5000,qty:2,
-      imageId:image.id,publicProduct:true}});
+      imageId:image.id,description:'Sterile gloves for clinical use.'}});
     assert.equal(pictured.products.find(product=>product.sku === 'PIC-GLV').imageId,image.id);
     const catalogue = await (await fetch(site + '/api/catalogue')).json();
     assert.equal(catalogue[0].name,'Featured gloves');
+    assert.equal(catalogue[0].description,'Sterile gloves for clinical use.');
     assert.equal((await fetch(site + catalogue[0].image)).headers.get('content-type'),'image/png');
     const item = {name:'Exam gloves',sku:'GLV',unit:'Box',price:5000,qty:3};
     const early = {...item,batch:'EARLY',expiry:'2099-01-01'};

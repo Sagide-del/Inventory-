@@ -1292,3 +1292,4 @@ body{background:var(--app-bg)}
   .clients-layout:not(.has-profile) > .record-empty { display:none; }
 }
 .enquiry-actions a.secondary { display:inline-flex; align-items:center; text-decoration:none; }
+textarea{font:inherit;min-width:0;width:100%;border:1px solid #c9bfb4;border-radius:7px;padding:9px;background:white;color:inherit;resize:vertical}textarea:focus-visible{outline:2px solid #b44234;outline-offset:2px}

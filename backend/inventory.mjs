@@ -10,7 +10,7 @@ const text = (value, label, optional = false) => {
   return result;
 };
 const key = ({sku,batch,serial}) => JSON.stringify([sku.toLowerCase(),(batch || '').toLowerCase(),(serial || '').toLowerCase()]);
-const categories = ['Uncategorized','Equipment','Consumable','Dressing','Orthopedic'];
+const categories = ['Uncategorized','Equipment','Consumable','Dressing','Orthopedic','Wound care','Prosthetics','Diagnostics','Orthopaedics','Prosthetic component'];
 
 const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
@@ -32,7 +32,8 @@ function saveProducts(state, records, idFactory, importing) {
       const variant = text(record.variant,'variant',true);
       const barcode = text(record.barcode,'barcode',true);
       const imageId = text(record.imageId,'product image',true);
-      const publicProduct = record.publicProduct === true;
+      const description = typeof record.description === 'string' ? record.description.trim() : '';
+      if (description.length > 1000) fail('Keep the product description under 1,000 characters.');
       const cost = record.cost ?? 0;
       const reorder = record.reorder ?? 5;
       const equipment = category === 'Equipment';
@@ -61,7 +62,7 @@ function saveProducts(state, records, idFactory, importing) {
       if (products.some(p=>p.id !== id && p.sku.toLowerCase() === sku.toLowerCase() &&
           (p.variant || '').toLowerCase() !== variant.toLowerCase())) fail('Use a distinct SKU for each variant.');
       const product = {id:id || idFactory(),sku,batch,expiry,name,unit,price,qty:count,
-        category,variant,barcode,imageId,publicProduct,cost,reorder,assetType,serial,maintenance};
+        category,variant,barcode,imageId,description,cost,reorder,assetType,serial,maintenance};
       if (previous) products[position] = product;
       else products.push(product);
     } catch (error) {

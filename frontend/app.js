@@ -614,7 +614,7 @@ function registerMenu(label, actions) {
   return `<details class="register-menu"><summary aria-label="${escape(label)}"><span aria-hidden="true">⋮</span></summary><div class="register-menu-options">${actions}</div></details>`;
 }
 
-const categoryNames = ['Uncategorized','Equipment','Consumable','Dressing','Orthopedic'];
+const categoryNames = ['Uncategorized','Equipment','Consumable','Dressing','Orthopedic','Wound care','Prosthetics','Diagnostics','Orthopaedics','Prosthetic component'];
 
 function inventoryResults() {
   if (inventoryStatus === 'rentals') {
@@ -724,7 +724,8 @@ function productEditor(id, variantOf = '') {
     '<fieldset><legend>Product image</legend><p class="empty">Upload a PNG, JPEG or WebP image (up to 5 MB). It can be shown on your public website.</p>' +
     '<label>Image<input name="product-image" type="file" accept="image/png,image/jpeg,image/webp"></label>' +
     (p.imageId ? `<img class="product-image-preview" src="/api/product-images/${encodeURIComponent(p.imageId)}" alt="Current product image">` : '') +
-    `<label class="checkbox-field"><input name="publicProduct" type="checkbox"${p.publicProduct ? ' checked' : ''}> Show this product and its image on the website</label></fieldset>` +
+    '<p class="empty">Products with an image appear automatically on your website. Products without an image remain internal.</p></fieldset>' +
+    '<fieldset><legend>Website description</legend><label>Product description<textarea name="description" required maxlength="1000" rows="4" placeholder="Describe the product for website visitors.">' + escape(p.description || '') + '</textarea></label></fieldset>' +
     '<fieldset><legend>Stock tracking</legend>' + grid(
       id ? '' : input('Opening quantity','qty','number',0,qtyRules),
       input('Reorder level','reorder','number',p.reorder ?? 5,qtyRules),
@@ -748,7 +749,7 @@ function productEditor(id, variantOf = '') {
         imageId = uploaded.id;
       }
       return change({type:'product',product:{
-        ...values,id,imageId,publicProduct:data.get('publicProduct') === 'on',qty:Number(data.get('qty')),reorder:Number(data.get('reorder')),
+        ...values,id,imageId,qty:Number(data.get('qty')),reorder:Number(data.get('reorder')),
         cost:Math.round(Number(data.get('cost'))*100),price:Math.round(Number(data.get('price'))*100)
       }});
     });

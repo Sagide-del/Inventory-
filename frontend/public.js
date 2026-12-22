@@ -85,16 +85,19 @@ function publicEscape(value) {
 }
 
 fetch('/api/catalogue').then(response => response.ok ? response.json() : []).then(items => {
+  catalogue.replaceChildren();
   for (const item of items) {
     const card = document.createElement('article');
     card.className = 'public-product-card';
     card.dataset.publicProduct = '';
     card.dataset.category = item.category;
     card.dataset.search = `${item.name} ${item.variant} ${item.category}`.toLowerCase();
-    card.innerHTML = `<img src="${publicEscape(item.image)}" alt="${publicEscape(item.name)}" loading="lazy"><div><p class="public-product-category">${publicEscape(item.category)}</p><h3>${publicEscape(item.name)}${item.variant ? ' · ' + publicEscape(item.variant) : ''}</h3><a href="#contact">Ask about availability</a></div>`;
-    catalogue.prepend(card);
+    card.innerHTML = `<img src="${publicEscape(item.image)}" alt="${publicEscape(item.name)}" loading="lazy"><div><p class="public-product-category">${publicEscape(item.category)}</p><h3>${publicEscape(item.name)}${item.variant ? ' · ' + publicEscape(item.variant) : ''}</h3><p>${publicEscape(item.description)}</p><a href="#contact">Ask about availability</a></div>`;
+    catalogue.append(card);
   }
   products = [...catalogue.querySelectorAll('[data-public-product]')];
+  if (!products.length) catalogue.innerHTML = '<p class="public-search-status">No products are currently available online.</p>';
+  filterProducts('all');
 }).catch(() => {});
 
 const quoteDrawer = document.querySelector('#quote-drawer');

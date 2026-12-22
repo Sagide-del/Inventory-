@@ -455,8 +455,8 @@ const server = createServer(async (req,res) => {
   }
   if (req.method === 'GET' && path === '/api/catalogue') {
     const current = JSON.parse(get.get().state);
-    return json(200,current.products.filter(product => product.publicProduct && product.imageId).map(product => ({
-      id:product.id,name:product.name,category:product.category || 'Products',variant:product.variant || '',
+    return json(200,current.products.filter(product => product.imageId).map(product => ({
+      id:product.id,name:product.name,category:product.category || 'Products',variant:product.variant || '',description:product.description || '',
       image:'/api/product-images/' + encodeURIComponent(product.imageId)
     })));
   }
