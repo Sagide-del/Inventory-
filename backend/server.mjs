@@ -96,7 +96,7 @@ db.exec('CREATE TABLE IF NOT EXISTS product_images (id TEXT PRIMARY KEY, name TE
 const findProductImage = db.prepare('SELECT * FROM product_images WHERE id=?');
 const insertProductImage = db.prepare('INSERT INTO product_images VALUES (?,?,?,?,?)');
 function initializeBusiness() {
-  const address = process.env.STOCKFOLIO_BUSINESS_ADDRESS?.trim() || 'Eldoret';
+  const address = process.env.STOCKFOLIO_BUSINESS_ADDRESS?.trim() || 'Kenya';
   const email = process.env.STOCKFOLIO_BUSINESS_EMAIL?.trim() || 'medistratherapheuticsltd@gmail.com';
   const phone = process.env.STOCKFOLIO_BUSINESS_PHONE?.trim() || '+254 716 548 182';
   const encodedLogo = process.env.STOCKFOLIO_BUSINESS_LOGO_BASE64?.trim();
@@ -576,6 +576,22 @@ const server = createServer(async (req,res) => {
         .run(patient.name,patient.phone,patient.age,patient.gender,patient.primaryCondition,input.email == null ? null : patient.email,id);
       if (!result.changes) return json(404,{error:'Patient not found.'});
       return json(200,{patient:{id,...patient},patients:patientProfiles()});
+    } catch (error) { return json(400,{error:error.message}); }
+  }
+  if (req.method === 'DELETE' && patientPath) {
+    try {
+      const id = patientPath[1];
+      if (!findPatient.get(id)) return json(404,{error:'Patient not found.'});
+      const invoiced = db.prepare("SELECT 1 FROM care_visits WHERE patient_id=? AND invoice_id<>'' LIMIT 1").get(id);
+      if (invoiced) throw Error('This patient has an issued invoice and cannot be deleted.');
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        db.prepare('DELETE FROM care_appointments WHERE patient_id=?').run(id);
+        db.prepare('DELETE FROM care_visits WHERE patient_id=?').run(id);
+        db.prepare('DELETE FROM patients WHERE id=?').run(id);
+        db.exec('COMMIT');
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
+      return json(200,{patients:patientProfiles(),schedule:careSchedule()});
     } catch (error) { return json(400,{error:error.message}); }
   }
   if (req.method === 'POST' && path === '/api/care/invoices') {

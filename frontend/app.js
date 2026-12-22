@@ -464,7 +464,7 @@ function patientProfile(id) {
   }).join('') || '<p class="empty">No visits yet.</p>';
   const tabs = `<div class="section-tabs" aria-label="Patient record views">${['Visit history','Billing'].map(tab=>
     `<button type="button" data-action="patient-tab" data-id="${tab}" aria-pressed="${patientTab === tab}">${tab}</button>`).join('')}</div>`;
-  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All ${page === 'Clients' ? 'clients' : 'patients'}</button><header><div><h2 tabindex="-1">${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + (careTime(next.time) ? ' · ' + careTime(next.time) : '') : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(clinicalText(patient.primary_condition) || 'Not recorded')}</strong></p></div><div class="patient-actions">${button('<span aria-hidden="true">+</span> Log new visit','patient-visit',patient.id,true)}<div class="patient-secondary-actions">${button('<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/></svg> Schedule visit','care-schedule',patient.id)}${button('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3z"/></svg> Edit patient','patient-edit',patient.id)}</div></div></header>${tabs}${patientTab === 'Billing' ? patientBilling(patient) : `<h3>Visit calendar</h3>${patientCalendar}<h3>Visit timeline</h3><div class="care-timeline">${timeline}</div>`}</section>`;
+  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All ${page === 'Clients' ? 'clients' : 'patients'}</button><header><div><h2 tabindex="-1">${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + (careTime(next.time) ? ' · ' + careTime(next.time) : '') : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(clinicalText(patient.primary_condition) || 'Not recorded')}</strong></p></div><div class="patient-actions">${button('<span aria-hidden="true">+</span> Log new visit','patient-visit',patient.id,true)}<div class="patient-secondary-actions">${button('<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/></svg> Schedule visit','care-schedule',patient.id)}${button('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3z"/></svg> Edit patient','patient-edit',patient.id)}${button('Delete patient','delete-patient',patient.id)}</div></div></header>${tabs}${patientTab === 'Billing' ? patientBilling(patient) : `<h3>Visit calendar</h3>${patientCalendar}<h3>Visit timeline</h3><div class="care-timeline">${timeline}</div>`}</section>`;
 }
 function visitProducts(visit) {
   return JSON.parse(visit.products || '[]').map(product=>{
@@ -635,7 +635,7 @@ function inventoryRow(product) {
   const stockLabel = rental ? (product.qty ? 'Available' : 'Unavailable') : {out:'Out of stock',low:'Low stock',healthy:'In stock'}[level];
   const actions = (rental && product.qty ? button('Start rental','rental-start',product.id) : '') + button('Receive stock','receive',product.id) +
     button('Edit product','product',product.id) + button('Stock receipts','receipts',product.id) +
-    (product.serial ? '' : button('Add variant','variant',product.id));
+    (product.serial ? '' : button('Add variant','variant',product.id)) + button('Delete product','delete-product',product.id);
   const image = product.imageId ? `<img class="inventory-product-image" src="/api/product-images/${encodeURIComponent(product.imageId)}" alt="" loading="lazy">` : '';
   return `<li class="register-row" data-variant="${escape(product.variant || '')}">
     ${image}
@@ -1243,9 +1243,25 @@ document.addEventListener('click', event => {
     },
     'patient-visit': () => careEditor(id),
     'patient-back': () => { selectedPatientId = ''; careView = 'list'; render('page'); },
+    'delete-patient': async () => {
+      if (!window.confirm('Delete this patient, their unbilled visits and scheduled appointments? This cannot be undone.')) return;
+      try {
+        const result = await api('/api/patients/' + encodeURIComponent(id),{method:'DELETE'});
+        patients = result.patients;
+        careAppointments = result.schedule;
+        selectedPatientId = '';
+        render('page');
+      } catch (error) { window.alert(error.message); }
+    },
     'add-care-product': addCareProduct,
     'remove-care-product': () => { target.closest('.line').remove(); updateCareTotal(); },
     product: () => productEditor(id),
+    'delete-product': async () => {
+      const product = state.products.find(item => item.id === id);
+      if (!product || !window.confirm('Delete “' + product.name + '”? This cannot be undone.')) return;
+      try { await change({type:'delete-product',id}); }
+      catch (error) { window.alert(error.message); }
+    },
     variant: () => productEditor('',id),
     receipts: () => receiptsEditor(id),
     'rental-start': () => rentalEditor(id),

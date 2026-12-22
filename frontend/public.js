@@ -1,5 +1,12 @@
 'use strict';
 
+if (location.pathname === '/') {
+  document.title = 'Medistra Therapeutics | Wound Care, Home Care & Medical Equipment in Kenya';
+  for (const meta of document.querySelectorAll('meta[content]')) {
+    meta.content = meta.content.replaceAll('Eldoret','Kenya');
+  }
+}
+
 for (const form of document.querySelectorAll('[data-whatsapp]')) {
   let requestId;
   form.addEventListener('input', () => { requestId = undefined; });

@@ -47,6 +47,8 @@ test('inventory import, quotations, sale allocation, restart and invoice payment
     assert.equal(catalogue[0].name,'Featured gloves');
     assert.equal(catalogue[0].description,'Sterile gloves for clinical use.');
     assert.equal((await fetch(site + catalogue[0].image)).headers.get('content-type'),'image/png');
+    const deletedProduct = await action({type:'delete-product',id:pictured.products.find(product=>product.sku === 'PIC-GLV').id});
+    assert.equal(deletedProduct.products.some(product=>product.sku === 'PIC-GLV'),false);
     const item = {name:'Exam gloves',sku:'GLV',unit:'Box',price:5000,qty:3};
     const early = {...item,batch:'EARLY',expiry:'2099-01-01'};
     const late = {...item,batch:'LATE',expiry:'2099-02-01'};

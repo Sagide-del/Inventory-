@@ -98,6 +98,17 @@ function recordSale(state, document, date, quoteId) {
 export function mutate(state,action,date,idFactory) {
   switch (action.type) {
     case 'product': return saveProducts(state,[action.product],idFactory,false);
+    case 'delete-product': {
+      const product = state.products.find(item => item.id === action.id);
+      if (!product) fail('Product no longer exists.');
+      const usedInDocument = document => document.lines?.some(line => line.product === product.id);
+      if (state.quotes.some(usedInDocument) || state.sales.some(usedInDocument) ||
+          (state.receipts || []).some(receipt => receipt.productId === product.id) ||
+          (state.rentals || []).some(rental => rental.productId === product.id)) {
+        fail('This product is linked to stock history or a document and cannot be deleted.');
+      }
+      return {...state,products:state.products.filter(item => item.id !== product.id)};
+    }
     case 'import': return saveProducts(state,action.products,idFactory,true);
     case 'receive': {
       if (!integer(action.qty) || !action.qty) fail('Enter a whole quantity greater than zero.');
