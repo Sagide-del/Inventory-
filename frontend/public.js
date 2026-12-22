@@ -37,7 +37,11 @@ for (const form of document.querySelectorAll('[data-whatsapp]')) {
 }
 
 const catalogue = document.querySelector('#public-product-grid');
-let products = [...catalogue.querySelectorAll('[data-public-product]')];
+let products = [...catalogue.querySelectorAll('[data-public-product]')].filter(product => {
+  if (product.querySelector('img')) return true;
+  product.remove();
+  return false;
+});
 const filters = [...document.querySelectorAll('[data-public-filter]')];
 
 const categoryMenu = document.querySelector('#catalogue-menu');
@@ -85,7 +89,6 @@ function publicEscape(value) {
 }
 
 fetch('/api/catalogue').then(response => response.ok ? response.json() : []).then(items => {
-  catalogue.replaceChildren();
   for (const item of items) {
     const card = document.createElement('article');
     card.className = 'public-product-card';
@@ -96,7 +99,6 @@ fetch('/api/catalogue').then(response => response.ok ? response.json() : []).the
     catalogue.append(card);
   }
   products = [...catalogue.querySelectorAll('[data-public-product]')];
-  if (!products.length) catalogue.innerHTML = '<p class="public-search-status">No products are currently available online.</p>';
   filterProducts('all');
 }).catch(() => {});
 
