@@ -638,7 +638,9 @@ const server = createServer(async (req,res) => {
   if (req.method === 'GET' && assets.has(path)) {
     const [file,type] = assets.get(path);
     if (path === '/staff') res.setHeader('X-Robots-Tag','noindex');
-    return res.writeHead(200,{'Content-Type':type}).end(readFileSync(resolve(frontend,file)));
+    const cache = type.startsWith('text/html') ? 'no-cache' :
+      (type.startsWith('text/') || type.includes('javascript') || type.includes('manifest')) ? 'public, max-age=3600' : 'public, max-age=604800';
+    return res.writeHead(200,{'Content-Type':type,'Cache-Control':cache}).end(readFileSync(resolve(frontend,file)));
   }
   return json(404,{error:'Page not found.'});
 });

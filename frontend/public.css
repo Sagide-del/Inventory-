@@ -104,7 +104,7 @@
 .public-site .public-cta { background:var(--public-blue); }
 .public-site .public-cta:hover { background:#083c72; }
 .public-site .public-hero {
-  background:linear-gradient(90deg,#0e2946f5,#1037569e),url('/clinic.webp') center/cover;
+  background:radial-gradient(ellipse at 100% 0,#d7e9f8,transparent 58%),radial-gradient(ellipse at 78% 100%,#cce9da,transparent 62%),#f7faf8;
   padding-block:clamp(48px,8vw,110px);
 }
 .public-site .public-service-grid .public-icon,
