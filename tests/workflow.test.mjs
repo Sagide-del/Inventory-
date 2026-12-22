@@ -34,6 +34,18 @@ test('inventory import, quotations, sale allocation, restart and invoice payment
       assert.equal(response.status,status);
       return response.json();
     }
+    const imageResponse = await fetch(site + '/api/product-images',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name:'gloves.png',type:'image/png',data:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9JQ0YAAAAASUVORK5CYII='})
+    });
+    assert.equal(imageResponse.status,201);
+    const image = await imageResponse.json();
+    const pictured = await action({type:'product',product:{name:'Featured gloves',sku:'PIC-GLV',unit:'Box',price:5000,qty:2,
+      imageId:image.id,publicProduct:true}});
+    assert.equal(pictured.products.find(product=>product.sku === 'PIC-GLV').imageId,image.id);
+    const catalogue = await (await fetch(site + '/api/catalogue')).json();
+    assert.equal(catalogue[0].name,'Featured gloves');
+    assert.equal((await fetch(site + catalogue[0].image)).headers.get('content-type'),'image/png');
     const item = {name:'Exam gloves',sku:'GLV',unit:'Box',price:5000,qty:3};
     const early = {...item,batch:'EARLY',expiry:'2099-01-01'};
     const late = {...item,batch:'LATE',expiry:'2099-02-01'};

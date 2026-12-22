@@ -31,6 +31,8 @@ function saveProducts(state, records, idFactory, importing) {
       if (!categories.includes(category)) fail('Choose a valid category.');
       const variant = text(record.variant,'variant',true);
       const barcode = text(record.barcode,'barcode',true);
+      const imageId = text(record.imageId,'product image',true);
+      const publicProduct = record.publicProduct === true;
       const cost = record.cost ?? 0;
       const reorder = record.reorder ?? 5;
       const equipment = category === 'Equipment';
@@ -59,7 +61,7 @@ function saveProducts(state, records, idFactory, importing) {
       if (products.some(p=>p.id !== id && p.sku.toLowerCase() === sku.toLowerCase() &&
           (p.variant || '').toLowerCase() !== variant.toLowerCase())) fail('Use a distinct SKU for each variant.');
       const product = {id:id || idFactory(),sku,batch,expiry,name,unit,price,qty:count,
-        category,variant,barcode,cost,reorder,assetType,serial,maintenance};
+        category,variant,barcode,imageId,publicProduct,cost,reorder,assetType,serial,maintenance};
       if (previous) products[position] = product;
       else products.push(product);
     } catch (error) {

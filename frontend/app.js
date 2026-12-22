@@ -636,7 +636,9 @@ function inventoryRow(product) {
   const actions = (rental && product.qty ? button('Start rental','rental-start',product.id) : '') + button('Receive stock','receive',product.id) +
     button('Edit product','product',product.id) + button('Stock receipts','receipts',product.id) +
     (product.serial ? '' : button('Add variant','variant',product.id));
+  const image = product.imageId ? `<img class="inventory-product-image" src="/api/product-images/${encodeURIComponent(product.imageId)}" alt="" loading="lazy">` : '';
   return `<li class="register-row" data-variant="${escape(product.variant || '')}">
+    ${image}
     <div class="register-product"><strong>${escape(product.name)}${product.variant ? ' · ' + escape(product.variant) : ''}</strong>
       <small>${escape(product.category || 'Uncategorized')} · SKU ${escape(product.sku)}</small>
       ${optional.length ? '<small>' + optional.map(escape).join(' · ') + '</small>' : ''}</div>
@@ -719,6 +721,10 @@ function productEditor(id, variantOf = '') {
       input('Unit of measure','unit','text',p.unit || 'Box','required list="stock-units"'),
       input('Barcode or QR value','barcode','text',variantOf ? '' : p.barcode,'')
     ) + '<datalist id="stock-units"><option>Box</option><option>Roll</option><option>Piece</option><option>Machine</option></datalist></fieldset>' +
+    '<fieldset><legend>Product image</legend><p class="empty">Upload a PNG, JPEG or WebP image (up to 5 MB). It can be shown on your public website.</p>' +
+    '<label>Image<input name="product-image" type="file" accept="image/png,image/jpeg,image/webp"></label>' +
+    (p.imageId ? `<img class="product-image-preview" src="/api/product-images/${encodeURIComponent(p.imageId)}" alt="Current product image">` : '') +
+    `<label class="checkbox-field"><input name="publicProduct" type="checkbox"${p.publicProduct ? ' checked' : ''}> Show this product and its image on the website</label></fieldset>` +
     '<fieldset><legend>Stock tracking</legend>' + grid(
       id ? '' : input('Opening quantity','qty','number',0,qtyRules),
       input('Reorder level','reorder','number',p.reorder ?? 5,qtyRules),
@@ -731,10 +737,21 @@ function productEditor(id, variantOf = '') {
     ) + '</div></fieldset><fieldset><legend>Pricing</legend>' + grid(
       input('Cost price','cost','number',(p.cost ?? 0)/100,priceRules),
       input('Selling price or daily rental rate','price','number',p.price == null ? '' : p.price/100,priceRules)
-    ) + '</fieldset>', 'Save product',data=>change({type:'product',product:{
-      ...Object.fromEntries(data),id,qty:Number(data.get('qty')),reorder:Number(data.get('reorder')),
-      cost:Math.round(Number(data.get('cost'))*100),price:Math.round(Number(data.get('price'))*100)
-    }}));
+    ) + '</fieldset>', 'Save product',async data=>{
+      const file = data.get('product-image');
+      const values = Object.fromEntries(data);
+      delete values['product-image'];
+      let imageId = p.imageId || '';
+      if (file?.size) {
+        if (file.size > 5 * 1024 * 1024) throw Error('Choose an image up to 5 MB.');
+        const uploaded = await api('/api/product-images',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,type:file.type,data:await readFileBase64(file)})});
+        imageId = uploaded.id;
+      }
+      return change({type:'product',product:{
+        ...values,id,imageId,publicProduct:data.get('publicProduct') === 'on',qty:Number(data.get('qty')),reorder:Number(data.get('reorder')),
+        cost:Math.round(Number(data.get('cost'))*100),price:Math.round(Number(data.get('price'))*100)
+      }});
+    });
   function applyCategory() {
     const category = $('[name=category]').value;
     const equipment = category === 'Equipment';

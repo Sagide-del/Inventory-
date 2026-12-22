@@ -92,6 +92,9 @@ const listFiles = db.prepare('SELECT id,name,size,date FROM files ORDER BY date 
 const findFile = db.prepare('SELECT * FROM files WHERE id=?');
 const insertFile = db.prepare('INSERT INTO files VALUES (?,?,?,?,?)');
 const fileBytes = db.prepare('SELECT COALESCE(SUM(size),0) AS size FROM files');
+db.exec('CREATE TABLE IF NOT EXISTS product_images (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL)');
+const findProductImage = db.prepare('SELECT * FROM product_images WHERE id=?');
+const insertProductImage = db.prepare('INSERT INTO product_images VALUES (?,?,?,?,?)');
 function initializeBusiness() {
   const address = process.env.STOCKFOLIO_BUSINESS_ADDRESS?.trim() || 'Eldoret';
   const email = process.env.STOCKFOLIO_BUSINESS_EMAIL?.trim() || 'medistratherapheuticsltd@gmail.com';
@@ -450,7 +453,33 @@ const server = createServer(async (req,res) => {
       return json(201,{saved:true});
     } catch (error) { return json(400,{error:error.message}); }
   }
+  if (req.method === 'GET' && path === '/api/catalogue') {
+    const current = JSON.parse(get.get().state);
+    return json(200,current.products.filter(product => product.publicProduct && product.imageId).map(product => ({
+      id:product.id,name:product.name,category:product.category || 'Products',variant:product.variant || '',
+      image:'/api/product-images/' + encodeURIComponent(product.imageId)
+    })));
+  }
+  if (req.method === 'GET' && /^\/api\/product-images\/[a-f0-9-]+$/.test(path)) {
+    const image = findProductImage.get(path.split('/').at(-1));
+    if (!image) return json(404,{error:'Product image not found.'});
+    return res.writeHead(200,{'Content-Type':image.type,'Content-Length':image.size,'Cache-Control':'public, max-age=3600'}).end(image.data);
+  }
   if (path.startsWith('/api/') && !signedIn) return json(401,{error:'Sign in to continue.'});
+  if (req.method === 'POST' && path === '/api/product-images') {
+    try {
+      const item = await body(req,7200000);
+      const name = String(item.name || '').trim();
+      if (!name || name.length > 180 || /[\x00-\x1f\x7f/\\]/.test(name)) throw Error('Check the image name.');
+      const type = String(item.type || '').toLowerCase();
+      if (!['image/png','image/jpeg','image/webp'].includes(type)) throw Error('Choose a PNG, JPEG or WebP image.');
+      const data = Buffer.from(String(item.data || ''),'base64');
+      if (!data.length || data.length > 5 * 1024 * 1024) throw Error('Choose an image up to 5 MB.');
+      const id = randomUUID();
+      insertProductImage.run(id,name,type,data.length,data);
+      return json(201,{id});
+    } catch (error) { return json(400,{error:error.message}); }
+  }
   if (req.method === 'GET' && path === '/api/files') return json(200,listFiles.all());
   if (req.method === 'GET' && /^\/api\/files\/[a-f0-9-]+$/.test(path)) {
     const file = findFile.get(path.split('/').at(-1));
@@ -573,6 +602,7 @@ const server = createServer(async (req,res) => {
       db.exec('BEGIN IMMEDIATE');
       try {
         const current = JSON.parse(get.get().state);
+        if (action.type === 'product' && action.product?.imageId && !findProductImage.get(action.product.imageId)) throw Error('Upload a valid product image.');
         const next = mutate(current,action,today(),randomUUID);
         save.run(JSON.stringify(next));
         db.exec('COMMIT');
