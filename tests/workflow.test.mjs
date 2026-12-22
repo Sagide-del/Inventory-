@@ -87,7 +87,8 @@ test('inventory import, quotations, sale allocation, restart and invoice payment
     site = await boot();
     const restored = await (await fetch(site + '/api/state')).json();
     assert.deepEqual(restored,paid);
-    for (const path of ['/','/app.js','/dashboard.js','/style.css','/import.js','/outfit.woff2','/dm-sans.woff2','/inventory-template.csv']) {
+    for (const path of ['/','/app.js','/dashboard.js','/style.css','/import.js','/outfit.woff2','/dm-sans.woff2','/inventory-template.csv',
+      '/blog/wound-care-supplies-kenya','/blog/home-nursing-care-kenya','/blog/prosthetic-components-kenya','/blog/medical-equipment-quotation-kenya']) {
       assert.equal((await fetch(site+path)).status,200);
     }
     await stop();
