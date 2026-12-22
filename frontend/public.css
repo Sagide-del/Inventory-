@@ -379,3 +379,24 @@
 .medistra-article article { max-width:70ch; margin:24px 0; }
 .medistra-article p { line-height:1.65; }
 .medistra-article-links { display:grid; gap:12px; padding-left:20px; }
+
+/* Editorial cards and responsive type scale. DM Sans keeps controls crisp; Georgia is reserved for reading hierarchy. */
+.public-site,.public-site button,.public-site input,.public-site select,.public-site textarea { font-family:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif; }
+.public-site h1,.public-site h2,.public-site .journal-card h3,.medistra-article h1,.medistra-article h2,.medistra-article h3 { font-family:Georgia,"Times New Roman",serif; }
+.public-site p,.medistra-article p,.medistra-article li { font-size:clamp(1rem,.35vw + .94rem,1.125rem); line-height:1.65; }
+#blog { width:min(1160px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); background:#f7fafb; }
+#blog .public-journal { padding:clamp(24px,5vw,56px); }
+#blog .public-journal > h2 { max-width:22ch; margin:8px 0 10px; color:#102d49; font-size:clamp(2rem,4vw,3.25rem); line-height:1.08; }
+.journal-intro { max-width:62ch; margin:0 0 28px; color:#415864; }
+.journal-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.journal-card { display:grid; grid-template-columns:minmax(150px,.72fr) minmax(0,1fr); min-width:0; overflow:hidden; border:1px solid #dbe6eb; border-radius:14px; background:#fff; box-shadow:0 8px 20px #102d490d; }
+.journal-card img { width:100%; height:100%; min-height:190px; object-fit:cover; background:#eef4f6; }
+.journal-card > div { display:flex; flex-direction:column; align-items:flex-start; padding:22px; }
+.journal-tag { margin:0 0 8px; color:#16734a; font-size:.72rem!important; font-weight:800; letter-spacing:.11em; text-transform:uppercase; }
+.journal-card h3 { margin:0 0 10px; color:#102d49; font-size:1.38rem; line-height:1.18; }
+.journal-card > div > p:not(.journal-tag) { margin:0; color:#475b68; font-size:.94rem; line-height:1.55; }
+.journal-card a { display:inline-flex; align-items:center; gap:7px; margin-top:auto; padding-top:18px; color:#07539b; font-weight:800; text-decoration:none; }
+.journal-card a:hover,.journal-card a:focus-visible { text-decoration:underline; }
+.journal-card a span { font-size:1.2em; }
+@media (max-width:760px) { #blog { width:100%; max-height:100dvh; border-radius:0; } #blog .public-journal { padding:60px 18px 28px; } .journal-grid { grid-template-columns:1fr; gap:14px; } .journal-card { grid-template-columns:112px minmax(0,1fr); } .journal-card img { min-height:100%; } .journal-card > div { padding:16px; } .journal-card h3 { font-size:1.18rem; } .journal-card > div > p:not(.journal-tag) { font-size:.88rem; } }
+@media (max-width:390px) { .journal-card { grid-template-columns:1fr; } .journal-card img { height:160px; } }
