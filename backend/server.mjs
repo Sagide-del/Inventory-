@@ -18,7 +18,7 @@ db.prepare('INSERT OR IGNORE INTO workspace VALUES (1, ?)').run(JSON.stringify(i
 db.exec("CREATE TABLE IF NOT EXISTS enquiries (id TEXT PRIMARY KEY, kind TEXT NOT NULL, details TEXT NOT NULL, created TEXT NOT NULL, handled INTEGER NOT NULL DEFAULT 0)");
 const addEnquiry = db.prepare('INSERT OR IGNORE INTO enquiries (id,kind,details,created) VALUES (?,?,?,?)');
 const listEnquiries = db.prepare('SELECT * FROM enquiries ORDER BY handled, created DESC LIMIT 250');
-const closeEnquiry = db.prepare('UPDATE enquiries SET handled=1 WHERE id=?');
+const closeEnquiry = db.prepare('UPDATE enquiries SET handled=? WHERE id=?');
 const get = db.prepare('SELECT state FROM workspace WHERE id=1');
 const save = db.prepare('UPDATE workspace SET state=? WHERE id=1');
 db.exec('CREATE TABLE IF NOT EXISTS invoice_signing (id INTEGER PRIMARY KEY CHECK(id=1), key BLOB NOT NULL)');
@@ -75,8 +75,10 @@ const authConfiguration = hash(JSON.stringify([user,password,process.env.STOCKFO
   process.env.STOCKFOLIO_GOOGLE_CLIENT_SECRET,process.env.STOCKFOLIO_GOOGLE_ALLOWED_EMAILS,process.env.STOCKFOLIO_PUBLIC_ORIGIN]));
 const tokenHash = token => createHmac('sha256',authConfiguration).update(token).digest();
 const tabSessions = process.env.MEDSTOCK_TAB_SESSIONS === '1';
-let failures = 0;
+// Failed sign-ins are counted per visitor, so one person guessing cannot lock out everyone else.
+const failures = new Map();
 let resetFailures = 0;
+const visitorOf = req => req.headers['x-real-ip'] || req.socket.remoteAddress;
 const cookieName = 'medstock_session';
 const sessionKey = req => /(?:^|; *)medstock_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
 const sessionCookie = (value, age) => cookieName + '=' + value + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + age +
@@ -348,7 +350,6 @@ const assets = new Map([
   ['/icon-180.png',['icon-180.png','image/png']],
   ['/icon-192.png',['icon-192.png','image/png']],
   ['/icon-512.png',['icon-512.png','image/png']],
-  ['/medistra-logo-original.png',['medistra-logo-original.png','image/png']],
   ['/google9c2cc643b1b10eac.html',['google9c2cc643b1b10eac.html','text/html; charset=utf-8']],
   ['/', ['home.html','text/html; charset=utf-8']], ['/staff',['staff.html','text/html; charset=utf-8']],
   ['/blog',['guides.html','text/html; charset=utf-8']], ['/privacy',['privacy.html','text/html; charset=utf-8']],
@@ -356,13 +357,17 @@ const assets = new Map([
   ['/logo-mark.png',['logo-mark.png','image/png']], ['/share.jpg',['share.jpg','image/jpeg']],
   ['/hero-ultrasound.webp',['hero-ultrasound.webp','image/webp']], ['/hero-pump.webp',['hero-pump.webp','image/webp']], ['/home-visit.webp',['home-visit.webp','image/webp']],
   ...products.filter(product=>product.image).map(({image})=>[`/products/${image}.webp`,[`products/${image}.webp`,'image/webp']]),
-  ['/public.css',['public.css','text/css']], ['/app.js',['app.js','text/javascript']],
+  ['/staff.css',['staff.css','text/css']], ['/app.js',['app.js','text/javascript']],
   ['/vendor/qrcode-generator.js',['vendor/qrcode-generator.js','text/javascript']],
   ['/dashboard.js',['dashboard.js','text/javascript']], ['/import.js',['import.js','text/javascript']],
-  ['/style.css',['style.css','text/css']], ['/inventory-template.csv',['inventory-template.csv','text/csv']],
-  ['/plus-jakarta-sans.woff2',['plus-jakarta-sans.woff2','font/woff2']],
-  ['/playfair.woff2',['playfair.woff2','font/woff2']], ['/outfit.woff2',['outfit.woff2','font/woff2']], ['/dm-sans.woff2',['dm-sans.woff2','font/woff2']]
+  ['/inventory-template.csv',['inventory-template.csv','text/csv']],
+  ['/dm-sans.woff2',['dm-sans.woff2','font/woff2']]
 ]);
+
+// Styles and scripts are linked with a version, so browsers fetch them again after each release.
+const assetVersion = createHash('sha256').update(['site.css','staff.css','site.js','app.js','dashboard.js','import.js']
+  .map(file=>readFileSync(resolve(frontend,file),'utf8')).join('')).digest('hex').slice(0,10);
+const versioned = html => html.replace(/((?:href|src)="\/(?:site|staff|app|dashboard|import)\.(?:css|js))"/g,'$1?v=' + assetVersion + '"');
 
 const pages = new Map();
 // Text files are rendered and compressed once per change on disk.
@@ -372,7 +377,7 @@ function textAsset(file, type) {
   let page = pages.get(file);
   if (page?.modified !== modified) {
     const source = readFileSync(path,'utf8');
-    const plain = Buffer.from(type.startsWith('text/html') ? renderPage(source) : source);
+    const plain = Buffer.from(type.startsWith('text/html') ? versioned(renderPage(source)) : source);
     page = {modified,plain,zipped:gzipSync(plain)};
     pages.set(file,page);
   }
@@ -390,7 +395,7 @@ let enquiryReset = 0;
 function enquiryAllowed(req) {
   const now = Date.now();
   if (now > enquiryReset) { enquiryCounts.clear(); enquiryReset = now + 600000; }
-  const visitor = req.headers['x-real-ip'] || req.socket.remoteAddress;
+  const visitor = visitorOf(req);
   const [mine,total] = [enquiryCounts.get(visitor) || 0,enquiryCounts.get('total') || 0];
   if (mine >= 5 || total >= 100) return false;
   enquiryCounts.set(visitor,mine + 1);
@@ -413,6 +418,9 @@ async function body(request, limit = 512000) {
 const server = createServer(async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cache-Control','no-store');
+  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  if (!tabSessions) res.setHeader('X-Frame-Options','SAMEORIGIN');
+  if (process.env.MEDSTOCK_SECURE_COOKIE === '1') res.setHeader('Strict-Transport-Security','max-age=15552000');
   const json = (status, data) => res.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify(data));
   const path = (req.url || '').split('?')[0];
   const verification = /^\/verify\/invoice\/(INV-\d+)\/([A-Za-z0-9_-]{32})$/.exec(path);
@@ -445,14 +453,17 @@ const server = createServer(async (req,res) => {
   if (req.method === 'POST' && path === '/api/login') {
     try {
       const now = Date.now();
-      if (now > resetFailures) { failures = 0; resetFailures = now + 60000; }
-      if (failures >= 8) return json(429,{error:'Too many attempts. Try again in one minute.'});
+      if (now > resetFailures) { failures.clear(); resetFailures = now + 60000; }
+      const visitor = visitorOf(req);
+      const [mine,everyone] = [failures.get(visitor) || 0,failures.get('total') || 0];
+      if (mine >= 8 || everyone >= 100) return json(429,{error:'Too many attempts. Try again in one minute.'});
       const credentials = await body(req,8192);
       if (!password || !timingSafeEqual(hash(String(credentials.password || '')),hash(password)) || String(credentials.username || '').trim().toLowerCase() !== user.toLowerCase()) {
-        failures++;
+        failures.set(visitor,mine + 1);
+        failures.set('total',everyone + 1);
         return json(401,{error:'Check your username and password.'});
       }
-      failures = 0;
+      failures.delete(visitor);
       const next = createSession(token);
       res.setHeader('Set-Cookie',sessionCookie(next,43200));
       return json(200,{signedIn:true,...(tabSessions ? {tabToken:next} : {})});
@@ -485,7 +496,7 @@ const server = createServer(async (req,res) => {
   if (req.method === 'GET' && path === '/api/catalogue') {
     const current = JSON.parse(get.get().state);
     return json(200,current.products.filter(product => product.imageId).map(product => ({
-      id:product.id,name:product.name,category:product.category || 'Products',variant:product.variant || '',description:product.description || '',
+      id:product.id,name:product.name,category:product.category || 'Products',variant:product.variant || '',description:/[a-z]/i.test(product.description || '') ? product.description : '',
       image:'/api/product-images/' + encodeURIComponent(product.imageId)
     })));
   }
@@ -539,8 +550,11 @@ const server = createServer(async (req,res) => {
   }
   const enquiryRequest = /^\/api\/enquiries\/([a-f0-9-]{36})$/.exec(path);
   if (enquiryRequest && req.method === 'PATCH') {
-    closeEnquiry.run(enquiryRequest[1]);
-    return json(200,{saved:true});
+    try {
+      const handled = req.headers['content-type'] ? (await body(req,200)).handled !== false : true;
+      closeEnquiry.run(handled ? 1 : 0,enquiryRequest[1]);
+      return json(200,{saved:true});
+    } catch (error) { return json(400,{error:error.message}); }
   }
   const pdfRequest = /^\/api\/invoices\/(INV-\d+|Q-\d+)\/pdf$/.exec(path);
   if (req.method === 'GET' && pdfRequest) {
@@ -549,7 +563,7 @@ const server = createServer(async (req,res) => {
     if (!invoice) return json(404,{error:'Invoice not found.'});
     try {
       const billing = invoice.billing || JSON.parse(get.get().state).settings.billing || {};
-      const pdf = await invoicePdf(businessLetterhead(invoiceCustomer(invoice)),billing,resolve(frontend,'medistra-logo-original.png'));
+      const pdf = await invoicePdf(businessLetterhead(invoiceCustomer(invoice)),billing,fileURLToPath(new URL('./assets/medistra-logo.png',import.meta.url)));
       return res.writeHead(200,{'Content-Type':'application/pdf',
         'Content-Disposition':'attachment; filename="Medistra-' + invoice.id + '.pdf"',
         'Content-Length':pdf.length}).end(pdf);

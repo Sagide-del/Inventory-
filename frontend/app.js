@@ -49,9 +49,9 @@ let inventoryStatus = 'all';
 let scanStream;
 const recordFilters = {
   Quotations:{query:'',status:'All',choices:['All','Open','Converted']},
-  Sales:{query:'',status:'All',choices:['All','Today','Last 7 days']},
   Invoices:{query:'',status:'All',choices:['All','Paid','Part paid','Unpaid']}
 };
+let enquiryFilter = 'New';
 let submitForm;
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -63,13 +63,12 @@ const receivedTotal = doc => doc.paid && !doc.payments?.length ? total(doc) :
   (doc.payments || []).reduce((sum,payment) => sum + payment.amount,0);
 const balance = doc => total(doc) - receivedTotal(doc);
 const paymentStatus = doc => doc.paid ? 'Paid' : receivedTotal(doc) ? 'Part paid' : 'Unpaid';
-const medistraMark = '<img class="invoice-logo-mark" src="/medistra-logo-original.png" alt="">';
+const medistraMark = '<img class="invoice-logo-mark" src="/logo-mark.png" alt="">';
 const paymentModes = ['M-Pesa','Bank transfer','Cash','Card','Other'];
 const money = (cents, currency = state.settings.currency) =>
   new Intl.NumberFormat('en', {style:'currency', currency, currencyDisplay:'code', minimumFractionDigits:2, maximumFractionDigits:2}).format(cents / 100);
 const button = (label, action, id = '', primary = false) =>
   `<button type="button" class="${primary ? 'primary' : 'secondary'}" data-action="${action}" data-id="${escape(id)}">${label}</button>`;
-const badge = (label, warning = false) => `<span class="pill${warning ? ' warn' : ''}">${label}</span>`;
 const table = (heads, rows, empty) => {
   if (!rows.length) return `<p class="empty">${empty}</p>`;
   const header = heads.map(heading => `<th scope="col" role="columnheader">${escape(heading || 'Actions')}</th>`).join('');
@@ -78,21 +77,33 @@ const table = (heads, rows, empty) => {
   ).join('')}</tr>`).join('');
   return `<div class="scroll"><table role="table"><thead role="rowgroup"><tr role="row">${header}</tr></thead><tbody role="rowgroup">${body}</tbody></table></div>`;
 };
-const panel = (title, body) => `<section class="panel"><h2>${title}</h2>${body}</section>`;
+const panel = (title, body) => `<section class="panel">${title ? '<h2>' + title + '</h2>' : ''}${body}</section>`;
 
 async function api(path, options) {
   const response = await fetch(path,{...options,headers:sessionHeaders(options?.headers)});
   const content = response.headers.get('content-type') || '';
   if (!content.includes('application/json')) {
-    if (response.status === 401 || response.status === 403 || response.redirected) {
-      throw Error('Sign in to ChatGPT in this browser, then reopen the Medistra Therapeutics preview.');
-    }
-    throw Error('The Medistra Therapeutics server could not respond. Reload the page to try again.');
+    throw Error('The server did not respond. Check your connection and try again.');
   }
   const result = await response.json();
-  if (!response.ok) throw Error(result.error || 'Could not connect to Medistra Therapeutics.');
+  if (response.status === 401 && state) throw Error('Your session has ended. Reload the page and sign in again.');
+  if (!response.ok) throw Error(result.error || 'Something went wrong. Try again.');
   return result;
 }
+
+let toastTimer;
+function notify(message, failed = false) {
+  const toast = $('#toast');
+  toast.textContent = message;
+  toast.classList.toggle('failed',failed);
+  toast.hidePopover?.();
+  toast.showPopover?.();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>toast.hidePopover?.(),failed ? 8000 : 4000);
+}
+
+const savedMessage = {product:'Product saved.','delete-product':'Product deleted.',receive:'Stock received.','rental-start':'Rental started.',
+  'rental-return':'Return recorded.',payment:'Payment recorded.',paid:'Payment recorded.','etims-reference':'eTIMS reference saved.',settings:'Settings saved.'};
 
 async function change(action) {
   state = await api('/api/actions',{
@@ -102,6 +113,9 @@ async function change(action) {
   if (page === 'Home Care' && (action.type === 'payment' || action.type === 'paid')) {
     await loadCare();
   }
+  notify(action.type === 'quote' ? 'Quotation ' + state.quotes.at(-1).id + ' saved.' :
+    ['sale','convert'].includes(action.type) ? 'Invoice ' + state.sales.at(-1).id + ' created.' :
+    action.type === 'import' ? action.products.length + ' products imported.' : savedMessage[action.type] || 'Saved.');
   const detail = $('#record-detail');
   if (detail.open) showRecord(detail.dataset.id,detail.dataset.kind);
 }
@@ -114,13 +128,7 @@ function animateChange(element, keyframes, duration) {
 function render(motion) {
   const section = sectionFor(page);
   const tabs = sectionTabs[section];
-  $('.care-brand-icon').hidden = section !== 'Home Care';
-  $('.shell').classList.toggle('home-care-page',section === 'Home Care');
-  $('#title').textContent = section === 'Overview' ? 'Operations overview' : section;
-  $('.shell').classList.toggle('overview-page',page === 'Overview');
-  $('.shell').classList.toggle('staff-overview',page === 'Overview');
-  $('.shell').classList.toggle('inventory-page',page === 'Inventory');
-  $('.shell').classList.toggle('record-page',Boolean(recordFilters[page]));
+  $('#title').textContent = section;
   $('#workspace-date').textContent = displayDay(today(), {weekday:'short', day:'numeric', month:'long', year:'numeric'});
   for (const item of document.querySelectorAll('[data-page]')) {
     if (item.dataset.page === section) item.setAttribute('aria-current', 'page');
@@ -130,11 +138,11 @@ function render(motion) {
     Overview: state.products.length
       ? button('New quotation','quote') + button('Record sale','sale','',true)
       : button('Import CSV','import') + button('Add product','product','',true),
-    Inventory: button('<span aria-hidden="true">+</span> Add product','product','',true),
-    Quotations: button('New quotation', 'quote', '', true),
-    Sales: button('Record sale', 'sale', '', true),
-    Invoices: '',
-    Receipts: '',
+    Enquiries: button('Refresh','refresh-enquiries'),
+    Inventory: button('Export CSV','export','Inventory') + button('Import CSV','import') + button('Add product','product','',true),
+    Quotations: button('Export CSV','export','Quotations') + button('New quotation','quote','',true),
+    Invoices: button('Export CSV','export','Invoices') + button('Record sale','sale','',true),
+    Receipts: button('Export CSV','export','Receipts'),
     Clients: button('Add client','patient-new','',true),
     'Home Care': selectedPatientId ? '' : careView === 'calendar' ? button('Schedule visit','care-schedule','',true) : button('Add patient','patient-new','',true),
     Files: button('Upload file','upload','',true),
@@ -144,36 +152,42 @@ function render(motion) {
   $('#actions').innerHTML = carePage && (careLoading || careError) ? '' : controls[page];
   const products = state.products;
   const sales = [...state.sales].reverse();
-  const low = products.filter(p => p.assetType !== 'Rental' && p.qty <= (p.reorder ?? 5));
+  const low = products.filter(isLow);
   const expiryAlerts = products.filter(p=>p.qty > 0 && p.expiry && p.expiry <= offsetDay(today(),30)).length;
-  document.querySelector('[data-page="Inventory"]')?.classList.toggle('stock-alert',expiryAlerts > 0);
+  setCount('[data-expiry-count]',expiryAlerts,'expiring within 30 days');
   const views = {
-    Overview: () => enquiryPanel() + dashboard({products, sales, low, missedCare, recentInvoices:(docs,empty)=>recordRows('Invoices',docs,empty,true)}),
+    Enquiries: () => enquiryPanel(),
+    Overview: () => dashboard({products, sales, low, missedCare, recentInvoices:(docs,empty)=>recordRows('Invoices',docs,empty,true)}),
     Inventory: () => `<section class="register" aria-label="Product register">
       <div class="register-tools">
         <label class="register-search"><span class="visually-hidden">Search inventory</span><input id="inventory-search" type="search" placeholder="Search name, SKU, barcode or batch" value="${escape(inventoryFilter)}"></label>
         ${button('Scan','scan-stock')}
-        ${registerMenu('Inventory actions',button('Import CSV','import'))}
-        <label class="inventory-filter">Filter<select id="inventory-status">${[['all','All stock'],['low','Low stock'],['expiry','Expiring soon'],['rentals','Active rentals']].map(([value,label])=>`<option value="${value}"${inventoryStatus === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+        <label class="inventory-filter"><span class="visually-hidden">Filter stock</span><select id="inventory-status">${[['all','All stock'],['low','Low stock'],['expiry','Expiring soon'],['rentals','Active rentals']].map(([value,label])=>`<option value="${value}"${inventoryStatus === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
       </div>
       <div id="inventory-results" aria-live="polite">${inventoryResults()}</div>
     </section>`,
     Quotations: () => recordRegister('Quotations'),
-    Sales: () => recordRegister('Sales'),
     Invoices: () => recordRegister('Invoices'),
     Receipts: () => receiptsRegister(),
     Clients: () => clientsView(),
     'Home Care': () => homeCareView(),
-    Files: () => panel('Business files', table(['File','Size','Added',''],files.map(file => [
-      escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',escape(file.date),
+    Files: () => panel('', table(['File','Size','Added',''],files.map(file => [
+      escape(file.name),Math.max(1,Math.ceil(file.size / 1024)) + ' KB',shortDate(file.date),
       button('Download','download-file',file.id)
     ]),'Upload supplier documents, receipts, or stock spreadsheets.')),
-    Settings: () => panel('Business profile', `<dl class="setting-status"><dt>App</dt><dd>Medistra Therapeutics</dd><dt>Business name</dt><dd>${escape(state.settings.business)}</dd><dt>Billing address</dt><dd>${escape(state.settings.businessAddress || 'Awaiting official address')}</dd><dt>Business email</dt><dd>${escape(state.settings.businessEmail || '—')}</dd><dt>Business phone</dt><dd>${escape(state.settings.businessPhone || '—')}</dd><dt>Company logo</dt><dd>${state.settings.businessLogoId ? 'Configured' : 'Awaiting official logo'}</dd><dt>Currency</dt><dd>${escape(state.settings.currency)}</dd></dl>` + button('Invoice preferences','settings')) +
-      panel('Payments & tax', `<dl class="setting-status"><dt>M-Pesa</dt><dd>${state.settings.billing?.mpesaType ? escape(state.settings.billing.mpesaType) : 'Not configured'}</dd>
-      <dt>Bank transfer</dt><dd>${state.settings.billing?.bankName ? escape(state.settings.billing.bankName) : 'Not configured'}</dd>
-      <dt>KRA PIN</dt><dd>${state.settings.billing?.kraPin ? 'Configured' : 'Not configured'}</dd></dl>` +
-      button('Edit payment & tax details','billing') + '<p class="empty">To record a reference from an invoice issued through KRA eTIMS, open an invoice and select eTIMS reference.</p>')
-
+    Settings: () => {
+      const s = state.settings;
+      const b = s.billing || {};
+      const facts = rows => '<dl class="facts">' + rows.map(([label,value])=>`<dt>${label}</dt><dd>${value ? escape(value) : '<span class="unset">Not set</span>'}</dd>`).join('') + '</dl>';
+      return '<div class="settings">' + panel('Business details',facts([['Name',s.business],['Address',s.businessAddress],['Email',s.businessEmail],['Phone',s.businessPhone]]) +
+        '<p class="note">These details are printed on quotations and invoices. They are set on the server.</p>') +
+      panel('Invoices',facts([['Currency',s.currency],['Payment instructions',s.paymentInstructions]]) + button('Edit invoice settings','settings')) +
+      panel('Payments and tax',facts([
+        ['M-Pesa',b.mpesaType && b.mpesaType + ' ' + b.mpesaNumber],
+        ['Bank',b.bankAccountNumber && [b.bankName,b.bankAccountName,b.bankAccountNumber,b.bankBranch].filter(Boolean).join(', ')],
+        ['KRA PIN',b.kraPin]]) + button('Edit payment and tax details','billing') +
+        '<p class="note">To record a KRA eTIMS reference, open the invoice and choose eTIMS reference.</p>') + '</div>';
+    }
   };
   const previousChart = motion === 'chart' ? [...document.querySelectorAll('.bar')].map(bar => bar.offsetHeight) : [];
   const toggle = tabs ? `<div class="section-tabs" role="group" aria-label="${section} views">${tabs.map(tab=>
@@ -219,21 +233,22 @@ function render(motion) {
 const shortDate = date => displayDay(date,{day:'2-digit',month:'short',year:'numeric'});
 const recordStatus = doc => doc.id.startsWith('Q-') ? (doc.invoice ? 'Converted' : 'Open') : paymentStatus(doc);
 const recordTone = {'Paid':'positive','Converted':'positive','Part paid':'partial','Unpaid':'unpaid','Open':'neutral'};
-const statusPill = status => `<span class="record-status status-${recordTone[status]}">${status}</span>`;
+const statusPill = status => `<span class="status status-${recordTone[status]}">${status}</span>`;
+
+const cell = (label, content, kind = '') => `<span class="cell ${kind}"><span class="cell-label">${label}</span>${content}</span>`;
+const listHead = labels => `<div class="list-head" aria-hidden="true">${labels.map(label=>`<span${/^(Total|Balance|Amount|Price)$/.test(label) ? ' class="num"' : ''}>${label}</span>`).join('')}</div>`;
+const chevron = '<span class="chevron" aria-hidden="true">›</span>';
 
 function recordRows(kind, docs, empty, compact = false) {
   if (!docs.length) return empty;
-  return `<ul class="record-list${compact ? ' record-list-compact' : ''}" aria-label="${compact ? 'Recent invoices' : kind}">${docs.map(doc => {
-    const invoiceFirst = kind === 'Invoices' && !compact;
-    const title = invoiceFirst ? doc.id : doc.customer;
-    const subtitle = invoiceFirst ? doc.customer : doc.id;
-    const date = compact ? displayDay(doc.date,{day:'2-digit',month:'short'}) : shortDate(doc.date);
-    return `<li><button type="button" class="record-row" data-action="record-detail" data-id="${escape(doc.id)}" data-kind="${kind}">
-      <span class="record-primary"><strong>${escape(title)}</strong><small>${escape(subtitle)} · ${date}</small></span>
-      <span class="record-value"><strong>${money(total(doc),doc.currency)}</strong>${kind === 'Sales' ? '' : statusPill(recordStatus(doc))}</span>
-      <span class="record-chevron" aria-hidden="true">›</span>
-    </button></li>`;
-  }).join('')}</ul>`;
+  const invoices = kind === 'Invoices';
+  const layout = compact ? 'compact' : invoices ? 'invoices' : 'quotations';
+  return `<div class="list list-${layout}">${compact ? '' : listHead(['Number','Customer','Date','Status','Total',...(invoices ? ['Balance'] : []),''])}
+  <ul aria-label="${compact ? 'Recent invoices' : kind}">${docs.map(doc=>`<li><button type="button" class="list-row" data-action="record-detail" data-id="${escape(doc.id)}" data-kind="${kind}">
+      ${cell('Number',escape(doc.id),'id')}${cell('Customer',escape(doc.customer),'main')}${cell('Date',shortDate(doc.date),'date')}
+      ${cell('Status',statusPill(recordStatus(doc)),'state')}${cell('Total',money(total(doc),doc.currency),'num total')}
+      ${invoices && !compact ? cell('Balance',balance(doc) ? money(balance(doc),doc.currency) : '–','num balance' + (balance(doc) ? '' : ' settled')) : ''}${chevron}
+    </button></li>`).join('')}</ul></div>`;
 }
 
 function recordRegister(kind) {
@@ -241,48 +256,44 @@ function recordRegister(kind) {
   const filters = choices.map(choice=>`<button type="button" data-action="record-filter" data-id="${choice}" aria-pressed="${choice === status}">${choice}</button>`).join('');
   return `<section class="record-register" aria-label="${kind} register">
     <div class="record-tools"><label class="register-search"><span class="visually-hidden">Search ${kind.toLowerCase()}</span><input id="record-search" type="search" value="${escape(query)}" placeholder="Search customer or number"></label>
-    <div class="record-filters${kind === 'Invoices' ? ' invoice-filters' : ''}" role="group" aria-label="Filter ${kind.toLowerCase()}">${filters}</div></div>
+    <div class="filters" role="group" aria-label="Filter ${kind.toLowerCase()}">${filters}</div></div>
     <div id="record-results">${filteredRecordRows(kind)}</div>
   </section>`;
 }
 
-function receiptsRegister() {
+function receiptRows() {
   const receiptDate = payment => {
     const date = String(payment.date || '').slice(0,10);
     return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) ? date : '';
   };
-  const receipts = [...state.sales].reverse().flatMap(doc =>
+  return [...state.sales].reverse().flatMap(doc =>
     [...(doc.payments || [])].reverse().filter(Boolean).map(payment=>({doc,payment,date:receiptDate(payment)}))
   ).sort((a,b)=>b.date.localeCompare(a.date));
-  if (!receipts.length) return '<div class="record-empty"><p>No receipts yet. Recorded invoice payments will appear here.</p></div>';
-  return `<ul class="record-list" aria-label="Recorded payments">${receipts.map(({doc,payment,date})=>`
-    <li><button type="button" class="record-row" data-action="record-detail" data-id="${escape(doc.id)}" data-kind="Invoices">
-      <span class="record-primary"><strong>${escape(doc.customer)}</strong><small>${escape(doc.id)} · ${date ? shortDate(date) : 'Date unavailable'}</small></span>
-      <span class="record-value"><strong>${money(payment.amount,doc.currency)}</strong><small>${escape(payment.mode)}${payment.reference ? ' · ' + escape(payment.reference) : ''}</small></span>
-      <span class="record-chevron" aria-hidden="true">›</span>
-    </button></li>`).join('')}</ul>`;
+}
+
+function receiptsRegister() {
+  const receipts = receiptRows();
+  if (!receipts.length) return '<div class="blank"><p>No payments yet. Payments you record on invoices appear here.</p></div>';
+  return `<div class="list list-receipts">${listHead(['Date','Customer','Invoice','Method','Reference','Amount',''])}<ul aria-label="Recorded payments">${receipts.map(({doc,payment,date})=>`
+    <li><button type="button" class="list-row" data-action="record-detail" data-id="${escape(doc.id)}" data-kind="Invoices">
+      ${cell('Date',date ? shortDate(date) : 'No date','date')}${cell('Customer',escape(doc.customer),'main')}${cell('Invoice',escape(doc.id),'id')}
+      ${cell('Method',escape(payment.mode),'state')}${cell('Reference',escape(payment.reference || '–'),'reference')}${cell('Amount',money(payment.amount,doc.currency),'num total')}${chevron}
+    </button></li>`).join('')}</ul></div>`;
 }
 
 function filteredRecordRows(kind) {
   const docs = [...(kind === 'Quotations' ? state.quotes : state.sales)].reverse();
   const {query,status} = recordFilters[kind];
   const search = query.trim().toLowerCase();
-  const date = today();
-  const results = docs.filter(doc=>{
-    if (![doc.customer,doc.id].some(value=>value.toLowerCase().includes(search))) return false;
-    if (status === 'All') return true;
-    if (kind !== 'Sales') return recordStatus(doc) === status;
-    return status === 'Today' ? doc.date === date : doc.date >= offsetDay(date,-6) && doc.date <= date;
-  });
+  const results = docs.filter(doc=>[doc.customer,doc.id].some(value=>value.toLowerCase().includes(search)) &&
+    (status === 'All' || recordStatus(doc) === status));
   const firstActions = {
     Quotations: ['Create your first quotation','quote','New quotation'],
-    Sales: ['Record your first sale','sale','Record sale'],
     Invoices: ['Invoices appear after a sale is recorded','sale','Record sale']
   };
   const [message,action,label] = firstActions[kind];
   const filtered = search || status !== 'All';
-  const empty = `<div class="record-empty">${document.querySelector(`.workspace-nav [data-page="${kind}"] svg`)?.outerHTML || ''}
-    <p>${filtered ? 'No records match this search or filter.' : message}</p>
+  const empty = `<div class="blank"><p>${filtered ? 'No records match this search or filter.' : message}</p>
     ${filtered ? button('Clear filters','record-clear') : button(label,action,'',true)}</div>`;
   return recordRows(kind,results,empty);
 }
@@ -297,15 +308,15 @@ function showRecord(id, kind) {
   const detail = $('#record-detail');
   const isQuote = kind === 'Quotations';
   const linkedInvoice = isQuote ? doc.invoice : doc.id;
-  $('#record-title').textContent = kind === 'Sales' ? 'Sale details' : isQuote ? 'Quotation details' : 'Invoice details';
-  const previewLabel = isQuote ? 'Preview quotation' : kind === 'Sales' ? 'View invoice · ' + escape(doc.id) : 'Preview invoice';
+  $('#record-title').textContent = isQuote ? 'Quotation details' : 'Invoice details';
+  const previewLabel = isQuote ? 'Preview quotation' : 'Preview invoice';
   const actions = isQuote
     ? (linkedInvoice ? button('View invoice','print',linkedInvoice) : button('Convert to sale','convert',id))
     : kind === 'Invoices' ? (doc.paid ? '' : button('Record payment','paid',id)) + button('eTIMS reference','etims',id) : '';
   $('#record-body').innerHTML = `<div class="record-detail-summary"><div><strong>${escape(doc.customer)}</strong><small>${escape(doc.id)} · ${shortDate(doc.date)}</small></div>
-    <div><strong>${money(total(doc),doc.currency)}</strong>${kind === 'Sales' ? '' : statusPill(recordStatus(doc))}</div></div>
-    <ul class="record-line-items" aria-label="Line items">${doc.lines.map(line=>`<li><div><strong>${escape(line.name)}</strong><small>${line.qty} × ${escape(line.unit)} · SKU ${escape(line.sku)}${line.batch ? ' · Batch ' + escape(line.batch) : line.serial ? ' · Serial ' + escape(line.serial) : ''}</small></div><strong>${money(line.qty*line.price,doc.currency)}</strong></li>`).join('')}</ul>
-    ${kind === 'Invoices' ? `<p>Balance due <strong>${money(balance(doc),doc.currency)}</strong>${doc.etimsReference ? '<br>eTIMS reference ' + escape(doc.etimsReference) : ''}</p>` : ''}
+    <div><strong>${money(total(doc),doc.currency)}</strong>${statusPill(recordStatus(doc))}</div></div>
+    <ul class="record-line-items" aria-label="Line items">${doc.lines.map(line=>`<li><div><strong>${escape(line.name)}</strong><small>${line.qty} ${escape(line.unit)} at ${money(line.price,doc.currency)} · SKU ${escape(line.sku)}${line.batch ? ' · Batch ' + escape(line.batch) : line.serial ? ' · Serial ' + escape(line.serial) : ''}</small></div><strong>${money(line.qty*line.price,doc.currency)}</strong></li>`).join('')}</ul>
+    ${kind === 'Invoices' ? `<dl class="facts"><dt>Received</dt><dd>${money(receivedTotal(doc),doc.currency)}</dd><dt>Balance due</dt><dd><strong>${money(balance(doc),doc.currency)}</strong></dd>${doc.etimsReference ? '<dt>eTIMS reference</dt><dd>' + escape(doc.etimsReference) + '</dd>' : ''}</dl>` : ''}
     <div class="record-detail-actions">${button(previewLabel,'print',id,true)}${actions}</div>`;
   detail.dataset.id = id;
   detail.dataset.kind = kind;
@@ -391,7 +402,7 @@ function scheduleEditor(patientId = '',appointmentId = '') {
 
 function homeCareView() {
   if (selectedPatientId) return patientProfile(selectedPatientId);
-  const toggle = `<div class="care-view-switch record-filters" role="group" aria-label="Home Care view">
+  const toggle = `<div class="filters care-switch" role="group" aria-label="Home Care view">
     <button type="button" data-action="care-view" data-id="list" aria-pressed="${careView === 'list'}">Patient list</button>
     <button type="button" data-action="care-view" data-id="calendar" aria-pressed="${careView === 'calendar'}">Calendar</button></div>`;
   if (careView === 'calendar') return toggle + `<div class="record-tools"><label class="register-search"><span class="visually-hidden">Search appointments</span><input id="calendar-search" type="search" placeholder="Search patient or service" value="${escape(calendarSearch)}"></label></div><div id="calendar-results">${careCalendar()}</div>`;
@@ -400,14 +411,14 @@ function homeCareView() {
 
 function clientsView() {
   const hasProfile = patients.some(patient => patient.id === selectedPatientId);
-  return `<div class="clients-layout ${hasProfile ? 'has-profile' : ''}">${clientRegister()}${hasProfile ? patientProfile(selectedPatientId) : '<div class="record-empty">Select a client to view their care and billing history.</div>'}</div>`;
+  return `<div class="clients-layout ${hasProfile ? 'has-profile' : ''}">${clientRegister()}${hasProfile ? patientProfile(selectedPatientId) : ''}</div>`;
 }
 
 function clientRegister() {
   const label = page === 'Clients' ? 'clients' : 'patients';
   return `<section class="record-register" aria-label="${label}"><div class="record-tools">
-    <label class="register-search"><span class="visually-hidden">Search ${label}</span><input id="care-search" type="search" placeholder="Search name, phone or primary condition" value="${escape(careSearch)}"></label></div>
-    <div class="record-filters" aria-label="Filter patients">${['All','Upcoming','Overdue','Unbilled visits'].map(filter=>
+    <label class="register-search"><span class="visually-hidden">Search ${label}</span><input id="care-search" type="search" placeholder="Search name, phone or condition" value="${escape(careSearch)}"></label></div>
+    <div class="filters" role="group" aria-label="Filter patients">${['All','Upcoming','Overdue','Unbilled visits'].map(filter=>
     `<button type="button" data-action="care-filter" data-id="${filter}" aria-pressed="${careFilter === filter}">${filter}</button>`).join('')}</div><div id="care-results">${careRows()}</div></section>`;
 }
 function careRows() {
@@ -423,7 +434,7 @@ function careRows() {
     return careFilter === 'All' || (careFilter === 'Upcoming' && nextByPatient.has(patient.id)) ||
       (careFilter === 'Overdue' && overdue.has(patient.id)) || (careFilter === 'Unbilled visits' && patient.visits.some(visit=>!visit.invoice_id));
   });
-  if (!matches.length) return '<div class="record-empty"><p>' +
+  if (!matches.length) return '<div class="blank"><p>' +
     (query || careFilter !== 'All' ? 'No patients match this search or filter.' : 'No patients recorded yet.') + '</p></div>';
   const lastPage = Math.ceil(matches.length / patientsPerPage) - 1;
   patientPage = Math.min(patientPage,lastPage);
@@ -433,10 +444,15 @@ function careRows() {
     <span>${start + 1}–${Math.min(start + patientsPerPage,matches.length)} of ${matches.length}</span>
     <button type="button" class="secondary" data-action="patient-page" data-id="1" ${patientPage === lastPage ? 'disabled' : ''}>Next</button>
   </div>` : '';
-  return `<ul class="record-list patient-list" aria-label="Patients">${matches.slice(start,start + patientsPerPage).map(patient=>{const visit=patient.visits[0]; const initials = patient.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase(); return `<li><button type="button" class="record-row patient-row" data-action="patient-profile" data-id="${escape(patient.id)}">
-    <span class="patient-avatar" aria-hidden="true">${escape(initials || 'P')}</span><span class="record-primary"><strong>${escape(patient.name)}</strong><small>${patient.age} yrs · ${escape(patient.gender)}</small>${nextByPatient.has(patient.id) ? '<small>Next visit · ' + shortDate(nextByPatient.get(patient.id).date) + '</small>' : ''}</span>
-    <span class="record-value ${patient.unpaid ? 'has-balance' : ''}"><strong>${patient.unpaid ? money(patient.unpaid) : (visit ? shortDate(visit.date) : 'No visits')}</strong><small>${patient.unpaid ? 'Unpaid balance' : (visit ? 'Last visit' : 'Awaiting first visit')}</small></span><span class="record-chevron" aria-hidden="true">›</span>
-  </button></li>`;}).join('')}</ul>${pagination}`;
+  return `<div class="list list-patients">${listHead(['Name','Condition','Phone','Next visit','Last visit','Balance',''])}<ul aria-label="Patients">${matches.slice(start,start + patientsPerPage).map(patient=>{
+    const next = nextByPatient.get(patient.id);
+    return `<li><button type="button" class="list-row" data-action="patient-profile" data-id="${escape(patient.id)}">
+      ${cell('Name','<strong>' + escape(patient.name) + '</strong><small>' + patient.age + ' yrs · ' + escape(patient.gender) + '</small>','main')}
+      ${cell('Condition',escape(clinicalText(patient.primary_condition) || '–'),'condition')}${cell('Phone',escape(patient.phone || '–'),'phone')}
+      ${cell('Next visit',overdue.has(patient.id) ? '<span class="status status-unpaid">Missed</span>' : next ? shortDate(next.date) : '–','date')}
+      ${cell('Last visit',patient.visits[0] ? shortDate(patient.visits[0].date) : 'None yet','last')}
+      ${cell('Balance',patient.unpaid ? money(patient.unpaid) : '–','num balance' + (patient.unpaid ? '' : ' settled'))}${chevron}
+    </button></li>`;}).join('')}</ul></div>${pagination}`;
 }
 function patientProfile(id) {
   const patient = patients.find(item=>item.id === id);
@@ -455,16 +471,16 @@ function patientProfile(id) {
     const products = visitProducts(visit);
     return `<article class="care-timeline-item">
       <div class="visit-date"><strong>${shortDate(visit.date)}</strong><span class="visit-state">${visit.invoice_id ? 'Billed' : 'Unbilled'}</span></div>
-      <div class="visit-service"><strong>${escape(visit.service)}</strong>${visit.invoice_id ? `<button type="button" class="invoice-link" data-action="print" data-id="${escape(visit.invoice_id)}">${escape(visit.invoice_id)} ↗</button>` : ''}</div>
+      <div class="visit-service"><strong>${escape(visit.service)}</strong>${visit.invoice_id ? `<button type="button" class="invoice-link" data-action="print" data-id="${escape(visit.invoice_id)}">${escape(visit.invoice_id)}</button>` : ''}</div>
       ${products.length ? `<p><span>Products</span>${products.map(product=>escape(product.name) + ' × ' + product.qty).join(', ')}</p>` : ''}
       <p class="visit-charge"><span>Charges</span><strong>${money(visitTotal(visit,products),visit.currency)}</strong></p>
       <details><summary>Clinical notes</summary><p><span>Diagnosis</span>${escape(clinicalText(visit.diagnosis) || 'Not recorded')}</p>
       <p><span>Notes</span>${escape(clinicalText(visit.notes) || 'Not recorded')}</p></details>
     </article>`;
   }).join('') || '<p class="empty">No visits yet.</p>';
-  const tabs = `<div class="section-tabs" aria-label="Patient record views">${['Visit history','Billing'].map(tab=>
+  const tabs = `<div class="section-tabs" aria-label="Patient record">${['Visit history','Billing'].map(tab=>
     `<button type="button" data-action="patient-tab" data-id="${tab}" aria-pressed="${patientTab === tab}">${tab}</button>`).join('')}</div>`;
-  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">← All ${page === 'Clients' ? 'clients' : 'patients'}</button><header><div><h2 tabindex="-1">${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + (careTime(next.time) ? ' · ' + careTime(next.time) : '') : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(clinicalText(patient.primary_condition) || 'Not recorded')}</strong></p></div><div class="patient-actions">${button('<span aria-hidden="true">+</span> Log new visit','patient-visit',patient.id,true)}<div class="patient-secondary-actions">${button('<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/></svg> Schedule visit','care-schedule',patient.id)}${button('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3z"/></svg> Edit patient','patient-edit',patient.id)}${button('Delete patient','delete-patient',patient.id)}</div></div></header>${tabs}${patientTab === 'Billing' ? patientBilling(patient) : `<h3>Visit calendar</h3>${patientCalendar}<h3>Visit timeline</h3><div class="care-timeline">${timeline}</div>`}</section>`;
+  return `<section class="patient-profile"><button type="button" class="secondary" data-action="patient-back">‹ All ${page === 'Clients' ? 'clients' : 'patients'}</button><header><div><h2 tabindex="-1">${escape(patient.name)}</h2><p>${patient.age} yrs · ${escape(patient.gender)}${patient.phone ? ' · ' + escape(patient.phone) : ''}</p><p>Next visit: <strong>${next ? shortDate(next.date) + (careTime(next.time) ? ' · ' + careTime(next.time) : '') : 'None scheduled'}</strong></p><p class="primary-condition"><span>Primary condition</span><strong>${escape(clinicalText(patient.primary_condition) || 'Not recorded')}</strong></p></div><div class="patient-actions">${button('Log visit','patient-visit',patient.id,true)}<div class="patient-secondary-actions">${button('Schedule visit','care-schedule',patient.id)}${button('Edit patient','patient-edit',patient.id)}${button('Delete patient','delete-patient',patient.id)}</div></div></header>${tabs}${patientTab === 'Billing' ? patientBilling(patient) : `<h3>Visit calendar</h3>${patientCalendar}<h3>Visit timeline</h3><div class="care-timeline">${timeline}</div>`}</section>`;
 }
 function visitProducts(visit) {
   return JSON.parse(visit.products || '[]').map(product=>{
@@ -582,7 +598,7 @@ function careEditor(patientId,appointmentId = '') {
       input('Next date','nextDate','date',repeat ? offsetDay(today(),repeat) : '',''),
       input('Next time','nextTime','time',repeat ? appointment.time : '',''),
       repeatOptions(repeat)
-    ) + '</fieldset><p>Visit total <strong id="care-total">' + money(0,currency) + '</strong></p>',
+    ) + '</fieldset><p class="form-total">Visit total <strong id="care-total">' + money(0,currency) + '</strong></p>',
   repeat ? 'Save & schedule next' : 'Save visit',async data=>{
     const products = [...document.querySelectorAll('#care-products .line')].map(row=>({id:row.querySelector('[name=care-product]').value,qty:Number(row.querySelector('[name=care-qty]').value)}));
     const result = await api('/api/care',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(data),patientId,appointmentId,charges:Math.round(Number(data.get('charges'))*100),additional:Math.round(Number(data.get('additional'))*100),products})});
@@ -616,6 +632,9 @@ function registerMenu(label, actions) {
 
 const categoryNames = ['Uncategorized','Equipment','Consumable','Dressing','Orthopedic','Wound care','Prosthetics','Diagnostics','Orthopaedics','Prosthetic component'];
 
+// A serial-numbered item is a single unit, so it only needs attention once it has gone.
+const isLow = product => product.assetType !== 'Rental' && (product.serial ? product.qty === 0 : product.qty <= (product.reorder ?? 5));
+
 function inventoryResults() {
   if (inventoryStatus === 'rentals') {
     const rentals = (state.rentals || []).filter(r=>!r.returned &&
@@ -628,27 +647,27 @@ function inventoryResults() {
 }
 
 function inventoryRow(product) {
-  const optional = [product.batch && 'Batch ' + product.batch, product.expiry && 'Expiry ' + shortDate(product.expiry),
-    product.serial && 'Serial ' + product.serial, product.maintenance && 'Service due ' + shortDate(product.maintenance)].filter(Boolean);
+  const expiring = product.expiry && product.expiry <= offsetDay(today(),30);
+  const tracking = [product.batch && 'Batch ' + escape(product.batch), product.expiry && `<span${expiring ? ' class="soon"' : ''}>${product.expiry < today() ? 'Expired' : 'Expires'} ${shortDate(product.expiry)}</span>`,
+    product.serial && 'Serial ' + escape(product.serial), product.maintenance && 'Service due ' + shortDate(product.maintenance)].filter(Boolean);
   const rental = product.assetType === 'Rental';
-  const level = product.qty === 0 ? 'out' : product.qty <= (product.reorder ?? 5) && !rental ? 'low' : 'healthy';
-  const stockLabel = rental ? (product.qty ? 'Available' : 'Unavailable') : {out:'Out of stock',low:'Low stock',healthy:'In stock'}[level];
+  const level = product.qty === 0 ? 'out' : isLow(product) ? 'low' : 'healthy';
+  const stockLabel = rental ? (product.qty ? 'For rent' : 'On rental') : {out:'Out of stock',low:'Low stock',healthy:'In stock'}[level];
   const actions = (rental && product.qty ? button('Start rental','rental-start',product.id) : '') + button('Receive stock','receive',product.id) +
     button('Edit product','product',product.id) + button('Stock receipts','receipts',product.id) +
     (product.serial ? '' : button('Add variant','variant',product.id)) + button('Delete product','delete-product',product.id);
-  const image = product.imageId ? `<img class="inventory-product-image" src="/api/product-images/${encodeURIComponent(product.imageId)}" alt="" loading="lazy">` : '';
-  return `<li class="register-row" data-variant="${escape(product.variant || '')}">
-    ${image}
-    <div class="register-product"><strong>${escape(product.name)}${product.variant ? ' · ' + escape(product.variant) : ''}</strong>
-      <small>${escape(product.category || 'Uncategorized')} · SKU ${escape(product.sku)}</small>
-      ${optional.length ? '<small>' + optional.map(escape).join(' · ') + '</small>' : ''}</div>
-    <div class="register-numbers"><strong>${product.qty} ${escape(product.unit)}</strong><small class="stock-${level}">${stockLabel}${rental ? ' · Rental' : ''}</small>
-      <small>${money(product.price)}${rental ? ' / day' : ''}</small></div>
+  const image = product.imageId ? `<img src="/api/product-images/${encodeURIComponent(product.imageId)}" alt="" loading="lazy">` : '';
+  const tone = rental ? (product.qty ? 'positive' : 'neutral') : {out:'unpaid',low:'partial',healthy:'positive'}[level];
+  return `<li class="list-row" data-variant="${escape(product.variant || '')}">
+    ${cell('Product',image + '<span><strong>' + escape(product.name) + (product.variant ? ', ' + escape(product.variant) : '') + '</strong><small>' + escape(product.sku) + '</small></span>','main')}
+    ${cell('Category',escape(product.category || 'Uncategorized'),'category')}${cell('Tracking',tracking.join('<br>') || '–','tracking')}
+    ${cell('In stock',product.qty + ' ' + escape(product.unit),'qty')}${cell('Status',`<span class="status status-${tone}">${stockLabel}</span>`,'state')}
+    ${cell('Price',money(product.price) + (rental ? '<small>per day</small>' : ''),'num total')}
     ${registerMenu('Actions for ' + product.name + (product.variant ? ' ' + product.variant : ''),actions)}</li>`;
 }
 
 function stockRegister(products) {
-  if (!products.length) return `<p class="register-empty">${inventoryFilter.trim() || inventoryStatus !== 'all' ? 'No products match.' : 'Add a product or import your stock list to get started.'}</p>`;
+  if (!products.length) return `<p class="blank">${inventoryFilter.trim() || inventoryStatus !== 'all' ? 'No products match.' : 'Add a product or import your stock list to get started.'}</p>`;
   const groups = new Map();
   for (const product of products) {
     const key = product.variant ? (product.category || '') + '|' + product.name.toLowerCase() : product.id;
@@ -656,20 +675,20 @@ function stockRegister(products) {
     items.push(product);
     groups.set(key,items);
   }
-  return `<ul class="register-list" aria-label="Products">${[...groups.values()].map(items=>{
+  return `<div class="list list-stock">${listHead(['Product','Category','Batch and expiry','In stock','Status','Price',''])}<ul aria-label="Products">${[...groups.values()].map(items=>{
     if (items.length === 1) return inventoryRow(items[0]);
     const variants = [...new Set(items.map(item=>item.variant))];
     return `<li class="variant-group"><div class="heading"><strong>${escape(items[0].name)}</strong>
       <label>Variant<select data-variant-picker><option value="">All variants</option>${variants.map(variant=>`<option>${escape(variant)}</option>`).join('')}</select></label></div>
       <ul>${items.map(inventoryRow).join('')}</ul></li>`;
-  }).join('')}</ul>`;
+  }).join('')}</ul></div>`;
 }
 
 function matchStock(products) {
   const query = inventoryFilter.trim().toLowerCase();
   const date = today();
   return products.filter(product => {
-    if (inventoryStatus === 'low' && (product.assetType === 'Rental' || product.qty > (product.reorder ?? 5))) return false;
+    if (inventoryStatus === 'low' && !isLow(product)) return false;
     if (inventoryStatus === 'expiry' && (!product.qty || !product.expiry || product.expiry > offsetDay(date,30))) return false;
     return [product.name,product.sku,product.batch,product.variant,product.category,product.serial,product.barcode]
       .some(value => (value || '').toLowerCase().includes(query));
@@ -699,7 +718,8 @@ const requiredText = (data, field, label) => {
   return value;
 };
 
-function openEditor(title, fields, label, handler) {
+function openEditor(title, fields, label, handler, danger = false) {
+  $('#submit').className = danger ? 'danger' : 'primary';
   $('#dialogTitle').textContent = title;
   $('#fields').innerHTML = fields;
   $('#submit').textContent = label;
@@ -709,23 +729,53 @@ function openEditor(title, fields, label, handler) {
   $('#editor').showModal();
 }
 
+const confirmDelete = (title, message, handler) =>
+  openEditor(title,'<p>' + message + ' This cannot be undone.</p>',title,handler,true);
+
+function setCount(selector, count, meaning) {
+  for (const badge of document.querySelectorAll(selector)) {
+    badge.hidden = !count;
+    badge.textContent = count || '';
+    badge.setAttribute('aria-label',count + ' ' + meaning);
+  }
+}
+
+function exportCsv(kind) {
+  const amount = cents => (cents / 100).toFixed(2);
+  const documents = docs => [...docs].reverse().map(d=>[d.id,d.date,d.customer,recordStatus(d),d.currency || state.settings.currency,amount(total(d)),
+    ...(kind === 'Invoices' ? [amount(receivedTotal(d)),amount(balance(d)),d.etimsReference || ''] : [d.invoice || ''])]);
+  const [heads,rows] = {
+    Inventory:()=>[['name','sku','category','variant','unit','quantity','price','batch','expiry','serial','reorder','barcode'],
+      state.products.map(p=>[p.name,p.sku,p.category,p.variant,p.unit,p.qty,amount(p.price),p.batch,p.expiry,p.serial,p.reorder ?? 5,p.barcode])],
+    Quotations:()=>[['number','date','customer','status','currency','total','invoice'],documents(state.quotes)],
+    Invoices:()=>[['number','date','customer','status','currency','total','received','balance','etims_reference'],documents(state.sales)],
+    Receipts:()=>[['date','customer','invoice','method','reference','currency','amount'],
+      receiptRows().map(({doc,payment,date})=>[date,doc.customer,doc.id,payment.mode,payment.reference,doc.currency || state.settings.currency,amount(payment.amount)])]
+  }[kind]();
+  if (!rows.length) return notify('There is nothing to export yet.');
+  // A leading apostrophe stops spreadsheets from running text as a formula.
+  const field = value => '"' + String(value ?? '').replace(/^(?=[=+@\t\r]|-(?!\d+(\.\d+)?$))/,"'").replace(/"/g,'""') + '"';
+  const csv = '\ufeff' + [heads,...rows].map(row=>row.map(field).join(',')).join('\r\n');
+  downloadFile(new File([csv],'medistra-' + kind.toLowerCase() + '-' + today() + '.csv',{type:'text/csv'}));
+}
+
 function productEditor(id, variantOf = '') {
   const p = state.products.find(item=>item.id === (id || variantOf)) || {};
   const select = (label,name,options,value) => `<label>${label}<select name="${name}" aria-label="${label}">${options.map(option=>
     `<option${option === value ? ' selected' : ''}>${escape(option)}</option>`).join('')}</select></label>`;
   openEditor(id ? 'Edit product' : variantOf ? 'Add variant' : 'Add product',
     '<fieldset><legend>Product</legend>' + grid(input('Product name','name','text',p.name),
-      select('Category','category',categoryNames,p.category || 'Uncategorized'),
+      select('Category','category',categoryNames.filter(name=>name !== 'Orthopedic' || p.category === name),p.category || 'Uncategorized'),
       input('Product code / SKU','sku','text',variantOf ? '' : p.sku),
       input('Variant / size','variant','text',variantOf ? '' : p.variant,variantOf ? 'required' : ''),
       input('Unit of measure','unit','text',p.unit || 'Box','required list="stock-units"'),
       input('Barcode or QR value','barcode','text',variantOf ? '' : p.barcode,'')
     ) + '<datalist id="stock-units"><option>Box</option><option>Roll</option><option>Piece</option><option>Machine</option></datalist></fieldset>' +
-    '<fieldset><legend>Product image</legend><p class="empty">Upload a PNG, JPEG or WebP image (up to 5 MB). It can be shown on your public website.</p>' +
+    '<fieldset><legend>Product image</legend><p class="empty">PNG, JPEG or WebP, up to 5 MB.</p>' +
     '<label>Image<input name="product-image" type="file" accept="image/png,image/jpeg,image/webp"></label>' +
     (p.imageId ? `<img class="product-image-preview" src="/api/product-images/${encodeURIComponent(p.imageId)}" alt="Current product image">` : '') +
-    '<p class="empty">Products with an image appear automatically on your website. Products without an image remain internal.</p></fieldset>' +
-    '<fieldset><legend>Website description</legend><label>Product description<textarea name="description" required maxlength="1000" rows="4" placeholder="Describe the product for website visitors.">' + escape(p.description || '') + '</textarea></label></fieldset>' +
+    '<p class="empty">A product with an image is shown on the public website. Without one it stays internal.</p></fieldset>' +
+    '<fieldset><legend>Website description</legend><label>Description for website visitors (optional)<textarea name="description" maxlength="1000" rows="4" placeholder="What it is and what it is used for">' + escape(p.description || '') + '</textarea></label></fieldset>' +
     '<fieldset><legend>Stock tracking</legend>' + grid(
       id ? '' : input('Opening quantity','qty','number',0,qtyRules),
       input('Reorder level','reorder','number',p.reorder ?? 5,qtyRules),
@@ -905,7 +955,7 @@ function documentEditor(isQuote, customerDetails = {}) {
       input('Customer phone (optional)','customerPhone','tel',customerDetails.phone,'maxlength="240"'),
       input('Customer email (optional)','customerEmail','email',customerDetails.email,'maxlength="240"')) +
     '<datalist id="saved-customers">' + [...customers.keys()].sort().map(customer => '<option value="' + escape(customer) + '"></option>').join('') + '</datalist>' +
-    '<div id="lines"></div>' + button('Add line','add-line') + '<p>Total <strong id="draft-total"></strong></p>',
+    '<div id="lines"></div>' + button('Add another product','add-line') + '<p class="form-total">Total <strong id="draft-total"></strong></p>',
     isQuote ? 'Save quotation' : 'Confirm sale', data => {
       const ids = data.getAll('product');
       const quantities = data.getAll('qty');
@@ -977,10 +1027,10 @@ async function printDocument(id) {
   $('#preview-whatsapp').dataset.id = id;
   download.dataset.id = id;
   $('#preview-error').textContent = '';
-  $('#paper').innerHTML = `<div class="invoice-heading"><div class="invoice-supplier"><div class="brand invoice-brand">${medistraMark} Medistra Therapeutics</div><strong class="invoice-issuer">${escape(issuer)}</strong><div class="invoice-contact">${contact}</div>${billing.kraPin ? '<div class="invoice-contact">KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
+  $('#paper').innerHTML = `<div class="invoice-heading"><div class="invoice-supplier"><div class="brand invoice-brand">${medistraMark} ${escape(issuer)}</div><div class="invoice-contact">${contact}</div>${billing.kraPin ? '<div class="invoice-contact">KRA PIN ' + escape(billing.kraPin) + '</div>' : ''}</div>
     <div class="invoice-document"><h1>${title}</h1><strong class="invoice-number">${escape(id)}</strong><div class="invoice-document-meta"><span>Issue date <b>${shortDate(d.date)}</b></span>${isQuote ? '' : '<span>Status ' + statusPill(status) + '</span>'}</div></div></div>
-    <div class="invoice-billed"><small>Billed to</small><strong>${escape(d.customer)}</strong><div class="invoice-contact">${customerContact}</div></div>` +
-    table(['Description','SKU / Batch','Qty','Rate','Amount'], d.lines.flatMap((line,index) => [
+    <div class="invoice-billed"><small>${isQuote ? 'Prepared for' : 'Billed to'}</small><strong>${escape(d.customer)}</strong><div class="invoice-contact">${customerContact}</div></div>` +
+    table(['Description','SKU and batch','Qty','Rate','Amount'], d.lines.flatMap((line,index) => [
       ...(line.visitDate && line.visitId !== d.lines[index-1]?.visitId ? [[
         '<strong>Visit · ' + shortDate(line.visitDate) + '</strong>','','','',''
       ]] : []),[
@@ -990,7 +1040,7 @@ async function printDocument(id) {
     ]]),'') + `<dl class="invoice-totals"><dt>${title} total</dt><dd>${money(total(d),d.currency)}</dd>
     ${isQuote ? '' : '<dt>Amount received</dt><dd>' + money(receivedTotal(d),d.currency) + '</dd><dt>Balance due</dt><dd>' + money(balance(d),d.currency) + '</dd>'}</dl>` +
     (payments.length ? '<h2>Payments received</h2>' + table(['Date','Method','Reference','Amount'],payments.map(p=>[
-      escape(p.date),escape(p.mode),escape(p.reference || '—'),money(p.amount,d.currency)]),'') : '') +
+      p.date ? shortDate(String(p.date).slice(0,10)) : '–',escape(p.mode),escape(p.reference || '—'),money(p.amount,d.currency)]),'') : '') +
     (!isQuote && balance(d) > 0 ? invoicePaymentDetails(billing,id,d.paymentInstructions) : '');
   $('#document-preview').showModal();
   previewPdf = null;
@@ -1070,7 +1120,7 @@ function billingEditor() {
       input('Branch (optional)','bankBranch','text',b.bankBranch,'')
     ) + '</fieldset><fieldset><legend>KRA eTIMS</legend>' + grid(
       input('Business KRA PIN (optional)','kraPin','text',b.kraPin,'maxlength="11"')
-    ) + '<p class="empty">Issue the tax invoice in eTIMS, then record its reference on the corresponding Medistra Therapeutics invoice.</p></fieldset>',
+    ) + '<p class="empty">Issue the tax invoice in eTIMS, then record its reference on the matching invoice here.</p></fieldset>',
     'Save payments & tax', data => change({type:'settings',...s,...Object.fromEntries(data)}));
 }
 
@@ -1113,7 +1163,7 @@ async function fetchDocumentPdf(id) {
   return new File([await response.blob()], 'Medistra-' + id + '.pdf', {type:'application/pdf'});
 }
 
-function downloadPdf(file) {
+function downloadFile(file) {
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
@@ -1130,7 +1180,7 @@ $('#preview-download').addEventListener('click',async event=>{
   control.disabled = true;
   $('#preview-error').textContent = '';
   try {
-    downloadPdf(await fetchDocumentPdf(id));
+    downloadFile(await fetchDocumentPdf(id));
   } catch (error) {
     $('#preview-error').textContent = error.message;
   } finally {
@@ -1156,7 +1206,7 @@ $('#preview-whatsapp').addEventListener('click',async event=>{
   }
   const phone = whatsappPhone(quote.customerPhone);
   const message = 'Hello, please find your Medistra Therapeutics quotation ' + quote.id + ' attached.';
-  downloadPdf(file);
+  downloadFile(file);
   status.innerHTML = `PDF downloaded. <a href="${escape(whatsappLink(phone,message))}" target="_blank" rel="noopener noreferrer">Open WhatsApp</a>, then attach ${escape(file.name)} and send it.`;
 });
 $('#preview-print').addEventListener('click',()=>window.print());
@@ -1190,8 +1240,7 @@ document.addEventListener('click', event => {
     return;
   }
   if (selected) {
-    const accountMenu = $('.account-menu');
-    if (accountMenu) accountMenu.open = false;
+    workspaceMenu.close();
     // A workspace destination can contain subtabs.  The sidebar must still
     // take the user to its default view when they are currently on a sibling.
     const destination = selected === 'Payments' ? 'Invoices' : selected;
@@ -1208,9 +1257,10 @@ document.addEventListener('click', event => {
     if (careDestination) loadCare();
     else render('page');
     window.scrollTo(0,0);
-    if (target.closest('.account-menu')) $('#title').focus();
-    if (page === 'Overview') { loadCareSummary(); loadEnquiries(); }
-    if (page === 'Files') api('/api/files').then(result=>{files=result;if(page==='Files') render();}).catch(error=>{$('#content').textContent=error.message;});
+    $('#title').focus({preventScroll:true});
+    if (page === 'Overview') loadCareSummary();
+    if (page === 'Overview' || page === 'Enquiries') loadEnquiries();
+    if (page === 'Files') api('/api/files').then(result=>{files=result;if(page==='Files') render();}).catch(error=>notify(error.message,true));
     return;
   }
   const actions = {
@@ -1243,24 +1293,20 @@ document.addEventListener('click', event => {
     },
     'patient-visit': () => careEditor(id),
     'patient-back': () => { selectedPatientId = ''; careView = 'list'; render('page'); },
-    'delete-patient': async () => {
-      if (!window.confirm('Delete this patient, their unbilled visits and scheduled appointments? This cannot be undone.')) return;
-      try {
-        const result = await api('/api/patients/' + encodeURIComponent(id),{method:'DELETE'});
-        patients = result.patients;
-        careAppointments = result.schedule;
-        selectedPatientId = '';
-        render('page');
-      } catch (error) { window.alert(error.message); }
-    },
+    'delete-patient': () => confirmDelete('Delete patient','Delete <strong>' + escape(patients.find(item=>item.id === id)?.name) + '</strong>, with their unbilled visits and scheduled appointments?',async()=>{
+      const result = await api('/api/patients/' + encodeURIComponent(id),{method:'DELETE'});
+      patients = result.patients;
+      careAppointments = result.schedule;
+      selectedPatientId = '';
+      render('page');
+      notify('Patient deleted.');
+    }),
     'add-care-product': addCareProduct,
     'remove-care-product': () => { target.closest('.line').remove(); updateCareTotal(); },
     product: () => productEditor(id),
-    'delete-product': async () => {
+    'delete-product': () => {
       const product = state.products.find(item => item.id === id);
-      if (!product || !window.confirm('Delete “' + product.name + '”? This cannot be undone.')) return;
-      try { await change({type:'delete-product',id}); }
-      catch (error) { window.alert(error.message); }
+      if (product) confirmDelete('Delete product','Delete <strong>' + escape(product.name) + '</strong> from inventory?',()=>change({type:'delete-product',id}));
     },
     variant: () => productEditor('',id),
     receipts: () => receiptsEditor(id),
@@ -1272,18 +1318,20 @@ document.addEventListener('click', event => {
     import: importEditor,
     quote: () => documentEditor(true),
     sale: () => documentEditor(false),
-    'refresh-enquiries': loadEnquiries,
+    'refresh-enquiries': async () => { await loadEnquiries(); notify('Enquiries are up to date.'); },
     'enquiry-quote': () => documentEditor(true,enquiries.find(item=>item.id === id)?.details),
-    'handle-enquiry': async () => {
-      try { await api('/api/enquiries/' + encodeURIComponent(id),{method:'PATCH'}); await loadEnquiries(); }
-      catch (error) { window.alert(error.message); }
-    },
+    'handle-enquiry': () => markEnquiry(id,true),
+    'reopen-enquiry': () => markEnquiry(id,false),
+    'enquiry-filter': () => { enquiryFilter = id; render(); $('[data-action="enquiry-filter"][data-id="' + id + '"]').focus(); },
+    enquiries: () => { page = 'Enquiries'; render('page'); $('#title').focus(); loadEnquiries(); },
+    'stock-filter': () => { inventoryFilter = ''; inventoryStatus = id; page = 'Inventory'; render('page'); $('#title').focus(); },
+    export: () => exportCsv(id),
     convert: () => convert(id),
     print: () => printDocument(id),
     'record-detail': () => showRecord(id,target.dataset.kind),
     'record-filter': () => {
       recordFilters[page].status = id;
-      for (const filter of document.querySelectorAll('.record-filters button')) filter.setAttribute('aria-pressed',String(filter.dataset.id === id));
+      for (const filter of document.querySelectorAll('.filters button')) filter.setAttribute('aria-pressed',String(filter.dataset.id === id));
       updateRecordResults();
     },
     'record-clear': () => {
@@ -1306,7 +1354,7 @@ document.addEventListener('click', event => {
         link.click();
         setTimeout(()=>URL.revokeObjectURL(url),30000);
       } catch(error) {
-        window.alert(error.message);
+        notify(error.message,true);
       }
     },
     settings: settingsEditor,
@@ -1378,32 +1426,42 @@ function enquiryReply(kind, details) {
 }
 
 function enquiryPanel() {
-  if (!enquiries) return '<section class="staff-inbox panel"><h2>Website enquiries</h2><p role="status">Loading enquiries…</p></section>';
-  const pending = enquiries.filter(item=>!item.handled);
-  return `<section class="staff-inbox panel" aria-labelledby="enquiry-title">
-    <div class="heading"><div><h2 id="enquiry-title">Website enquiries</h2><p>${pending.length} awaiting follow-up</p></div>${button('Refresh','refresh-enquiries')}</div>
-    ${enquiries.length ? `<ul>${enquiries.map(({id,kind,details,created,handled})=>`<li>
-      <details><summary><span><strong>${escape(details.subject)}</strong><small>${kind === 'visit' ? 'Home visit' : 'Quote request'} · ${escape(details.name)}</small></span><small>${shortDate(created.slice(0,10))} · ${handled ? 'Handled' : 'New'}</small></summary>
-      <dl>${Object.entries({Phone:details.phone,Organization:details.organization,Email:details.email,'Preferred date':details.date,'Scheduling notes':details.notes}).filter(([,value])=>value).map(([label,value])=>`<dt>${label}</dt><dd>${escape(value)}</dd>`).join('')}</dl>
-      <div class="enquiry-actions">${enquiryReply(kind,details)}${kind === 'quote' ? button('Prepare quotation','enquiry-quote',id,true) : ''}${!handled ? button('Mark handled','handle-enquiry',id) : ''}</div></details>
-    </li>`).join('')}</ul>` : '<p>No website enquiries yet.</p>'}
-  </section>`;
+  if (!enquiries) return '<p role="status">Loading enquiries…</p>';
+  const shown = enquiries.filter(item=>enquiryFilter === 'All' || Boolean(item.handled) === (enquiryFilter === 'Handled'));
+  return `<div class="filters" role="group" aria-label="Filter enquiries">${['New','Handled','All'].map(name=>
+    `<button type="button" data-action="enquiry-filter" data-id="${name}" aria-pressed="${enquiryFilter === name}">${name}${name === 'New' ? ' (' + newEnquiries().length + ')' : ''}</button>`).join('')}</div>
+  ${shown.length ? `<ul class="enquiries">${shown.map(({id,kind,details,created,handled})=>`<li class="panel">
+      <header><div><h2>${escape(details.subject)}</h2><p>${kind === 'visit' ? 'Home visit' : 'Quote request'} · ${shortDate(nairobiDay(created))}</p></div>
+        <span class="status status-${handled ? 'neutral' : 'partial'}">${handled ? 'Handled' : 'New'}</span></header>
+      <dl class="facts">${Object.entries({Name:details.name,Phone:details.phone,Organization:details.organization,Email:details.email,'Preferred date':details.date,Notes:details.notes}).filter(([,value])=>value).map(([label,value])=>`<dt>${label}</dt><dd>${escape(value)}</dd>`).join('')}</dl>
+      <div class="actions">${kind === 'quote' ? button('Prepare quotation','enquiry-quote',id,true) : ''}${enquiryReply(kind,details)}${handled ? button('Mark as new','reopen-enquiry',id) : button('Mark handled','handle-enquiry',id)}</div>
+    </li>`).join('')}</ul>` : `<div class="blank"><p>${enquiryFilter === 'New' ? 'No new enquiries. Requests from the website appear here.' : 'No enquiries here yet.'}</p></div>`}`;
 }
 
-async function loadEnquiries() {
+const nairobiDay = moment => new Date(moment).toLocaleDateString('sv-SE',{timeZone:'Africa/Nairobi'});
+const newEnquiries = () => (enquiries || []).filter(item=>!item.handled);
+
+async function markEnquiry(id, handled) {
   try {
-    enquiries = await api('/api/enquiries');
-    if (page === 'Overview') render();
+    await api('/api/enquiries/' + encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({handled})});
+    await loadEnquiries();
+    notify(handled ? 'Enquiry marked as handled.' : 'Enquiry marked as new.');
+  } catch (error) { notify(error.message,true); }
+}
+
+async function loadEnquiries(quiet = false) {
+  try {
+    const latest = await api('/api/enquiries');
+    const changed = JSON.stringify(latest) !== JSON.stringify(enquiries);
+    enquiries = latest;
+    setCount('[data-enquiry-count]',newEnquiries().length,'new enquiries');
+    if (changed && (page === 'Overview' || page === 'Enquiries')) render();
   } catch (error) {
-    const panel = $('.staff-inbox');
-    if (panel) {
-      const message = document.createElement('p');
-      message.setAttribute('role','alert');
-      message.textContent = error.message;
-      panel.replaceChildren(message);
-    }
+    if (!quiet) notify(error.message,true);
   }
 }
+// Pick up new website enquiries while the workspace is open.
+setInterval(()=>{ if (state && !document.hidden) loadEnquiries(true); },120000);
 
 async function loadWorkspace(session) {
   const accountName = session.accountName || 'Workspace account';
@@ -1412,7 +1470,6 @@ async function loadWorkspace(session) {
   for (const button of document.querySelectorAll('[data-logout]')) button.hidden = session.local;
   state = await api('/api/state');
   $('#login').hidden = true;
-  staffDialog.close();
   $('.shell').hidden = false;
   render();
   loadCareSummary();
@@ -1422,7 +1479,7 @@ async function loadWorkspace(session) {
 $('#login-form').addEventListener('submit',async event=>{
   event.preventDefault();
   const form = event.currentTarget;
-  const submit = form.querySelector('button');
+  const submit = form.querySelector('.primary');
   $('#login-error').textContent = '';
   submit.disabled = true;
   submit.textContent = 'Signing in…';
@@ -1436,7 +1493,7 @@ $('#login-form').addEventListener('submit',async event=>{
     }
     if (!session.signedIn) {
       setTabToken('');
-      throw Error('Medistra Therapeutics could not start a session. Reload this page and try again.');
+      throw Error('Could not sign you in. Reload this page and try again.');
     }
     form.reset();
     await loadWorkspace(session);
@@ -1460,37 +1517,23 @@ document.addEventListener('keydown',event=>{
     menu.querySelector('summary').focus();
   }
 });
-const accountMenu = $('.account-menu');
-if (accountMenu) {
-  document.addEventListener('click',event=>{
-    if (!accountMenu.contains(event.target)) accountMenu.open = false;
-  });
-  document.addEventListener('keydown',event=>{
-    if (event.key === 'Escape' && accountMenu.open) {
-      accountMenu.open = false;
-      accountMenu.querySelector('summary').focus();
-    }
-  });
-}
 async function logout() {
   try {
     await api('/api/logout',{method:'POST'});
     setTabToken('');
     window.location.assign('/');
   } catch(error) {
-    window.alert(error.message);
+    notify(error.message,true);
   }
 }
 for (const button of document.querySelectorAll('[data-logout]')) button.addEventListener('click',logout);
-const staffDialog = $('#staff-dialog');
 function openStaff() {
   $('#login').hidden = false;
-  if (!staffDialog.open) staffDialog.showModal();
+  $('#login-form [name=username]').focus();
 }
-$('#staff-close').addEventListener('click',()=>location.assign('/'));
-staffDialog.addEventListener('cancel',event=>{ event.preventDefault(); location.assign('/'); });
-const workspaceMenu = $('#catalogue-menu');
-for (const trigger of document.querySelectorAll('[aria-controls="catalogue-menu"]')) trigger.addEventListener('click',()=>workspaceMenu.showModal());
+$('#show-password').addEventListener('change',event=>{ $('#login-form [name=password]').type = event.target.checked ? 'text' : 'password'; });
+const workspaceMenu = $('#workspace-menu');
+$('.menu-trigger').addEventListener('click',()=>workspaceMenu.showModal());
 workspaceMenu.addEventListener('click',event=>{
   if (event.target === workspaceMenu || event.target.closest('[data-close-panel]')) workspaceMenu.close();
 });
@@ -1502,7 +1545,7 @@ api('/api/session').then(session=>{
   const status = new URLSearchParams(window.location.search).get('google_signin');
   if (status) {
     $('#login-error').textContent = status === 'denied'
-      ? 'This Google account does not have access to this Medistra Therapeutics workspace.'
+      ? 'This Google account does not have access to this workspace.'
       : 'Google sign-in could not finish. Please try again.';
     history.replaceState(null,'',window.location.pathname);
   }
