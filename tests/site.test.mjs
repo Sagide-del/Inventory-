@@ -40,6 +40,29 @@ test('public pages, links and enquiry limits', async () => {
       body:JSON.stringify({id:randomUUID(),kind:'quote',name:'Sample',phone:'0700000000',subject:'Inadine',...extra})});
     for (let count = 0; count < 5; count++) assert.equal((await enquire()).status,201);
     assert.equal((await enquire()).status,429);
+
+    const staff = await fetch(site + '/staff');
+    assert.equal(staff.headers.get('x-frame-options'),'SAMEORIGIN');
+    assert.match(await staff.text(),/staff\.css\?v=[a-f0-9]{10}"/);
+
+    // Failed sign-ins block only the visitor who made them.
+    const signIn = (visitor,password) => fetch(site + '/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-Real-IP':visitor},
+      body:JSON.stringify({username:'medstock',password})});
+    for (let count = 0; count < 8; count++) assert.equal((await signIn('192.0.2.1','wrong')).status,401);
+    assert.equal((await signIn('192.0.2.1','test-only')).status,429);
+    const session = await signIn('192.0.2.2','test-only');
+    assert.equal(session.status,200);
+
+    const cookie = session.headers.get('set-cookie').split(';')[0];
+    const listed = async () => (await fetch(site + '/api/enquiries',{headers:{cookie}})).json();
+    const [{id}] = await listed();
+    const mark = (handled,headers = {cookie}) => fetch(site + '/api/enquiries/' + id,{method:'PATCH',
+      headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({handled})});
+    assert.equal((await mark(true,{})).status,401);
+    for (const handled of [true,false]) {
+      assert.equal((await mark(handled)).status,200);
+      assert.equal(Boolean((await listed()).find(item=>item.id === id).handled),handled);
+    }
   } finally {
     server.kill();
     await once(server,'exit');

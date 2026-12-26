@@ -1,8 +1,11 @@
 import PDFDocument from 'pdfkit';
 
-const blue = '#0056D2';
-const ink = '#172033';
-const line = '#DCE5EF';
+const navy = '#0a2458';
+const ink = '#14203a';
+const soft = '#4b5872';
+const line = '#d8dfea';
+const readable = date => /^\d{4}-\d{2}-\d{2}/.test(date || '') ?
+  new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(date.slice(0,10) + 'T00:00:00Z')) : date;
 
 const contactIcons = {
   Location:'M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z M14 10a2 2 0 1 1-4 0a2 2 0 1 1 4 0',
@@ -13,7 +16,7 @@ const contactIcons = {
 export async function invoicePdf(invoice, billing, logo) {
   const isQuote = invoice.id.startsWith('Q-');
   const title = isQuote ? 'Quotation' : 'Invoice';
-  const pdf = new PDFDocument({size:'A4',margin:44,info:{Title:title + ' ' + invoice.id}});
+  const pdf = new PDFDocument({size:'A4',margin:44,bufferPages:true,info:{Title:title + ' ' + invoice.id}});
   const chunks = [];
   const output = new Promise((resolve,reject)=>{
     pdf.on('data',chunk=>chunks.push(chunk));
@@ -32,7 +35,7 @@ export async function invoicePdf(invoice, billing, logo) {
   const contact = (label,value) => {
     if (!value) return;
     const y = pdf.y;
-    pdf.save().translate(left,y).scale(.5).lineWidth(1.7).strokeColor(blue).path(contactIcons[label]).stroke().restore();
+    pdf.save().translate(left,y).scale(.5).lineWidth(1.7).strokeColor(soft).path(contactIcons[label]).stroke().restore();
     pdf.font('Helvetica').fontSize(10).fillColor(ink).text(value,left+18,y,{width:width-18});
     pdf.y = Math.max(pdf.y,y+14);
   };
@@ -41,22 +44,24 @@ export async function invoicePdf(invoice, billing, logo) {
     if (pdf.y + height > pdf.page.height - pdf.page.margins.bottom) pdf.addPage();
   };
 
-  pdf.image(logo,left,40,{fit:[75,53]});
-  pdf.font('Helvetica-Bold').fontSize(28).fillColor(blue).text(title,left,52,{width,align:'right'});
+  const status = invoice.paid ? 'Paid' : received ? 'Part paid' : 'Unpaid';
+  pdf.image(logo,left,40,{fit:[52,52]});
+  pdf.font('Helvetica-Bold').fontSize(15).fillColor(navy).text(invoice.business,left+64,58,{width:width-250});
+  pdf.fontSize(22).text(title,left,42,{width,align:'right'});
   pdf.fontSize(11).fillColor(ink).text(invoice.id,{width,align:'right'});
-  pdf.y = 105;
-  paragraph(invoice.business,15,ink,true);
+  pdf.font('Helvetica').fontSize(10).fillColor(soft).text('Issued ' + readable(invoice.date) + (isQuote ? '' : '  |  ' + status),{width,align:'right'});
+  pdf.y = 108;
   contact('Location',invoice.businessAddress);
   contact('Phone',invoice.businessPhone);
   contact('Email',invoice.businessEmail);
   if (billing.kraPin) paragraph('KRA PIN ' + billing.kraPin);
-  pdf.moveDown();
-  rule();
-  pdf.moveDown();
-  paragraph('Issued ' + invoice.date + (isQuote ? '' : '  |  ' + (invoice.paid ? 'Paid' : received ? 'Part paid' : 'Unpaid')),10,blue,true);
-  pdf.moveDown();
-  paragraph('Billed to',9,blue,true);
+  pdf.moveDown(.8);
+  pdf.lineWidth(1.5).strokeColor(navy).moveTo(left,pdf.y).lineTo(left+width,pdf.y).stroke().lineWidth(1);
+  pdf.moveDown(1.2);
+  paragraph(isQuote ? 'Prepared for' : 'Billed to',9,soft);
+  pdf.moveDown(.2);
   paragraph(invoice.customer,13,ink,true);
+  pdf.moveDown(.2);
   contact('Location',invoice.address);
   contact('Phone',invoice.customerPhone);
   contact('Email',invoice.customerEmail);
@@ -72,10 +77,10 @@ export async function invoicePdf(invoice, billing, logo) {
       pdf.font('Helvetica').fontSize(10);
     }
     const y = pdf.y;
-    if (header) pdf.rect(left,y,width,height).fill('#EDF5FF');
+    if (header) pdf.rect(left,y,width,height).fill('#f2f5fa');
     let x = left;
     values.forEach((value,i)=>{
-      pdf.fillColor(header ? blue : ink).text(String(value),x+6,y+7,{width:columns[i]-12,align:i ? 'right' : 'left'});
+      pdf.fillColor(header ? navy : ink).text(String(value),x+6,y+7,{width:columns[i]-12,align:i ? 'right' : 'left'});
       x += columns[i];
     });
     pdf.y = y+height;
@@ -87,7 +92,7 @@ export async function invoicePdf(invoice, billing, logo) {
   for (const item of invoice.lines) {
     if (item.visitDate && item.visitId !== visitId) {
       ensureSpace(75);
-      row(['Visit: ' + item.visitDate,'','',''],true);
+      row(['Visit: ' + readable(item.visitDate),'','',''],true);
       visitId = item.visitId;
     }
     const detail = [item.unit,item.sku,item.batch || item.serial].filter(Boolean).join(' / ');
@@ -96,16 +101,18 @@ export async function invoicePdf(invoice, billing, logo) {
   ensureSpace(90);
   pdf.moveDown();
   for (const [label,value] of (isQuote ? [['Quotation total',total]] : [['Invoice total',total],['Amount received',received],['Balance due',balance]])) {
-    pdf.font('Helvetica-Bold').fontSize(11).fillColor(label === 'Balance due' ? blue : ink)
-      .text(label + '   ' + amount(value),left,pdf.y,{width,align:'right'});
+    const last = isQuote || label === 'Balance due';
+    const y = pdf.y;
+    pdf.font(last ? 'Helvetica-Bold' : 'Helvetica').fontSize(last ? 12 : 10).fillColor(last ? navy : ink)
+      .text(label,left+width-270,y,{width:120}).text(amount(value),left+width-150,y,{width:144,align:'right'});
     pdf.moveDown(.45);
   }
   if (invoice.etimsReference) paragraph('eTIMS reference: ' + invoice.etimsReference);
   if (payments.length) {
     ensureSpace(45);
     pdf.moveDown();
-    paragraph('Payments received',12,blue,true);
-    for (const payment of payments) paragraph([payment.date,payment.mode,payment.reference,amount(payment.amount)].filter(Boolean).join('  |  '));
+    paragraph('Payments received',12,navy,true);
+    for (const payment of payments) paragraph([readable(payment.date),payment.mode,payment.reference,amount(payment.amount)].filter(Boolean).join('  |  '));
   }
   if (!isQuote && balance > 0) {
     const details = [
@@ -116,9 +123,15 @@ export async function invoicePdf(invoice, billing, logo) {
     if (details.length) {
       ensureSpace(42);
       pdf.moveDown();
-      paragraph('How to pay',12,blue,true);
+      paragraph('How to pay',12,navy,true);
       for (const detail of details) paragraph(detail);
     }
+  }
+  const pageCount = pdf.bufferedPageRange().count;
+  for (let page = 0; page < pageCount && pageCount > 1; page++) {
+    pdf.switchToPage(page);
+    pdf.font('Helvetica').fontSize(8).fillColor(soft)
+      .text(invoice.id + '  |  Page ' + (page+1) + ' of ' + pageCount,left,pdf.page.height-32,{width,align:'right',height:10,lineBreak:false});
   }
   pdf.end();
   return output;

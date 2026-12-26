@@ -27,7 +27,7 @@ CSV columns are `name,sku,unit,price,quantity,batch,expiry`. Batch and expiry ma
 
 Upload PDF, PNG, JPEG, CSV or XLSX files in **Files**. Downloads require an active session on a password-configured server. Files are stored in SQLite with a 5 MB per-file limit and 100 MB workspace limit. Use CSV for inventory import. XLSX files can be stored and downloaded.
 
-Set issuer details in **Settings → Business profile**. Use **Settings → Payments & tax** to configure Paybill or Till, bank transfer details and the business KRA PIN before issuing invoices. An optional Paybill account reference defaults to the invoice number. Legacy documents without saved billing details display the current settings. To record a KRA reference after issuing the tax invoice externally, choose **Invoices → eTIMS reference**. Payment entries are records of money received elsewhere. The app does not process card or M-Pesa transactions or generate tax authority invoices.
+Issuer details come from `STOCKFOLIO_BUSINESS_ADDRESS`, `STOCKFOLIO_BUSINESS_EMAIL` and `STOCKFOLIO_BUSINESS_PHONE`, and are shown in **Settings**. Use **Settings → Payments and tax** to configure Paybill or Till, bank transfer details and the business KRA PIN before issuing invoices. An optional Paybill account reference defaults to the invoice number. Legacy documents without saved billing details display the current settings. To record a KRA reference after issuing the tax invoice externally, choose **Invoices → eTIMS reference**. Payment entries are records of money received elsewhere. The app does not process card or M-Pesa transactions or generate tax authority invoices.
 
 ## GitHub first
 
@@ -51,7 +51,7 @@ GitHub Actions runs tests on pushes and pull requests. GitHub Pages serves stati
 - Use a single application instance with this SQLite deployment. Back up the database with SQLite-aware tooling.
 - The MVP uses one workspace login. Server restarts expire active login sessions. Staff roles, patient records, and local tax integrations are outside this version. Browser-local records from the earlier preview are separate from this new database.
 
-The bundled Outfit, DM Sans and Playfair Display fonts are distributed under their respective SIL Open Font Licenses in `licenses/`.
+The bundled DM Sans font is distributed under its SIL Open Font License in `licenses/`.
 
 ## Continue with Google
 

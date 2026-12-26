@@ -10,6 +10,8 @@ function offsetDay(date, days) {
   return day.toISOString().slice(0,10);
 }
 
+const counted = (count, word) => count + ' ' + word + (count === 1 ? '' : 's');
+
 function dashboard({products, sales, low, missedCare, recentInvoices}) {
   const date = today();
   const expiryLimit = offsetDay(date,30);
@@ -36,13 +38,14 @@ function dashboard({products, sales, low, missedCare, recentInvoices}) {
     const code = doc.currency || currency;
     outstanding.set(code,(outstanding.get(code) || 0) + balance(doc));
   }
+  const owed = [...outstanding].map(([code,amount])=>money(amount,code));
   const figures = [
-    ['Invoiced today',money(groups.get(date) || 0,currency),currency],
-    ['Outstanding invoices',unpaid.length,[...outstanding].map(([code,amount])=>money(amount,code)).join(' · ') || 'No balance due'],
-    ['Open quotations',openQuotes.length,'Awaiting confirmation'],
-    ['Stock items',products.length,attention.length + ' need review']
+    ['Invoiced today',money(groups.get(date) || 0,currency),counted(sales.filter(d=>d.date === date).length,'invoice')],
+    ['Owed to you',owed.join('<br>') || money(0,currency),counted(unpaid.length,'unpaid invoice')],
+    ['Open quotations',openQuotes.length,'Not yet converted to a sale'],
+    ['Stock to review',attention.length,low.length + ' low, ' + expiring.length + ' expiring']
   ];
-  const summary = `<dl class="operations-summary" aria-label="Operations totals">${figures.map(([label,value,detail])=>
+  const summary = `<dl class="figures" aria-label="Totals">${figures.map(([label,value,detail])=>
     `<div><dt>${label}</dt><dd><strong>${value}</strong><small>${detail}</small></dd></div>`).join('')}</dl>`;
   const bars = intervals.map((bin,index) => {
     const label = displayDay(bin.start, step === 1 ? {weekday:'short'} : {day:'numeric',month:'short'});
@@ -51,31 +54,25 @@ function dashboard({products, sales, low, missedCare, recentInvoices}) {
     return `<div class="bar-col" tabindex="0" aria-label="${description}"><span class="bar-tip" aria-hidden="true">${description}</span><span class="bar-slot"><span class="bar${index === intervals.length - 1 ? ' newest' : ''}" style="--bar-height:${bin.amount / max * 100}%"></span></span><span>${label}</span></div>`;
   }).join('');
   const tabs = [7,30].map(days => `<button type="button" data-action="range" data-id="${days}" aria-pressed="${dashboardRange === days}">${days} days</button>`).join('');
-  const trend = `<section class="panel chart-panel operations-trend"><div class="panel-heading">
-    <div><h2>Invoiced activity · ${escape(currency)}</h2><p>${shortDate(rangeStart)} – ${shortDate(date)}</p></div>
-    <div class="segments" aria-label="Invoiced activity period">${tabs}</div></div>
+  const trend = `<section class="panel"><div class="heading">
+    <div><h2>Invoiced (${escape(currency)})</h2><p>${shortDate(rangeStart)} – ${shortDate(date)}</p></div>
+    <div class="filters" role="group" aria-label="Invoiced activity period">${tabs}</div></div>
     ${periodSales.length ? `<div class="chart-value">${money(revenue,currency)}</div><div class="chart" aria-label="Invoiced totals by period">${bars}</div>` :
       '<p class="empty">No invoices issued in this period.</p>'}</section>`;
-  const workRows = attention.sort((a,b) => (a.expiry || '9999').localeCompare(b.expiry || '9999')).map(p => [
-    '<strong>' + escape(p.name) + '</strong><small class="row-note">' + escape(p.sku) + (p.batch ? ' · ' + escape(p.batch) : '') + '</small>',
-    p.qty + ' ' + escape(p.unit),
-    expiring.includes(p) ? badge(p.expiry < date ? 'Expired' : p.expiry === date ? 'Expires today' :
-      'Expires in ' + Math.round((Date.parse(p.expiry) - Date.parse(date))/86400000) + ' days',true) + ' ' + escape(p.expiry) : badge('Low stock',true),
-    button('Review','inspect-stock',p.sku)
-  ]);
-  const careAlert = missedCare ? `<div class="operations-care-alert"><strong>${missedCare} missed care ${missedCare === 1 ? 'visit' : 'visits'}</strong>
-    ${button('Review missed visits','overview-care')}</div>` : '';
-  return `<div class="operations-dashboard">
+  const workRows = attention.sort((a,b) => (a.expiry || '9999').localeCompare(b.expiry || '9999')).slice(0,6).map(p => {
+    const days = Math.round((Date.parse(p.expiry) - Date.parse(date))/86400000);
+    return `<li><button type="button" data-action="inspect-stock" data-id="${escape(p.sku)}"><span><strong>${escape(p.name)}</strong><small>${p.qty} ${escape(p.unit)} left${p.batch ? ' · Batch ' + escape(p.batch) : ''}</small></span>
+      ${expiring.includes(p) ? `<span class="status status-${days < 0 ? 'unpaid' : 'partial'}">${days < 0 ? 'Expired' : days ? 'Expires in ' + days + (days === 1 ? ' day' : ' days') : 'Expires today'}</span>` : `<span class="status status-${p.qty ? 'partial' : 'unpaid'}">${p.qty ? 'Low stock' : 'Out of stock'}</span>`}</button></li>`;
+  }).join('');
+  const fresh = newEnquiries();
+  const enquiryRows = fresh.slice(0,4).map(({kind,details,created})=>`<li><button type="button" data-action="enquiries"><span><strong>${escape(details.subject)}</strong><small>${escape(details.name)} · ${kind === 'visit' ? 'Home visit' : 'Quote request'}</small></span><small>${shortDate(nairobiDay(created))}</small></button></li>`).join('');
+  const box = (title, link, body) => `<section class="panel"><div class="heading"><h2>${title}</h2><div>${link}</div></div>${body}</section>`;
+  return `<div class="dashboard">
     ${summary}
-    ${careAlert}
-    <div class="operations-registers">
-      <section class="panel operations-stock"><div class="panel-heading"><h2>Inventory worklist</h2></div>
-        ${table(['Product','On hand','Priority',''],workRows,products.length ? 'No low-stock or expiring items.' : 'No inventory recorded.')}
-      </section>
-      <section class="panel operations-invoices"><div class="panel-heading"><h2>Recent invoices</h2>${button('View invoices','invoices')}</div>
-        ${recentInvoices(sales.slice(0,5),'<p class="empty">No invoices issued yet.</p>')}
-      </section>
-    </div>
+    ${missedCare ? `<div class="alert"><strong>${missedCare} missed care ${missedCare === 1 ? 'visit' : 'visits'}</strong>${button('Review','overview-care')}</div>` : ''}
     ${trend}
+    ${box('New enquiries',button('View all','enquiries'),!enquiries ? '<p class="empty">Loading…</p>' : fresh.length ? '<ul class="short-list">' + enquiryRows + '</ul>' : '<p class="empty">No new enquiries.</p>')}
+    ${box('Recent invoices',button('View all','invoices'),recentInvoices(sales.slice(0,5),'<p class="empty">No invoices yet.</p>'))}
+    ${box('Stock to review',button('Low stock','stock-filter','low') + button('Expiring','stock-filter','expiry'),workRows ? '<ul class="short-list">' + workRows + '</ul>' + (attention.length > 6 ? `<p class="note">Showing 6 of ${attention.length}</p>` : '') : '<p class="empty">Nothing is low or about to expire.</p>')}
   </div>`;
 }
