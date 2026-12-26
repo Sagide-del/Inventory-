@@ -131,6 +131,11 @@ function initializeBusiness() {
         if (document[field]) document[field] = document[field].replace(/medistratherapheuticsltd@/gi,'medistratherapeuticsltd@');
       }
     }
+    // Runs once: earlier documents move to the current business location. Later addresses are left as issued.
+    if (db.prepare('PRAGMA user_version').get().user_version < 1) {
+      for (const document of [...state.quotes,...state.sales]) if (document.businessAddress) document.businessAddress = 'Kenya';
+      db.exec('PRAGMA user_version=1');
+    }
     const next = JSON.stringify(state);
     if (next !== current) save.run(next);
     db.exec('COMMIT');

@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 
-test('saved quotations and invoices get the corrected business email', async () => {
+test('saved quotations and invoices get the corrected business email and address', async () => {
   const directory = await mkdtemp(join(tmpdir(),'medistra-email-'));
   const file = join(directory,'email.sqlite');
   const {MEDSTOCK_PASSWORD,...env} = process.env;
@@ -29,15 +29,20 @@ test('saved quotations and invoices get the corrected business email', async () 
       };
       const {products:[product]} = await act({type:'product',product:{name:'Sample',sku:'S-1',category:'Prosthetics',unit:'Piece',price:5000,cost:0,qty:5}});
       const lines = [{product:product.id,qty:1,price:5000}];
-      await act({type:'sale',currency:'KES',customer:'Sample clinic',lines});
+      await act({type:'sale',currency:'KES',customer:'Sample clinic',address:'Eldoret',lines});
       await act({type:'quote',currency:'KES',customer:'Sample clinic',lines});
     });
     const db = new DatabaseSync(file);
     const stored = JSON.parse(db.prepare('SELECT state FROM workspace').get().state);
     const expected = structuredClone(stored);
-    for (const document of [...stored.sales,...stored.quotes]) document.businessEmail = 'medistratherapheuticsltd@gmail.com';
-    for (const document of [...expected.sales,...expected.quotes]) document.businessEmail = 'medistratherapeuticsltd@gmail.com';
+    const issuer = (state,businessEmail,businessAddress) => {
+      for (const document of [...state.sales,...state.quotes]) Object.assign(document,{businessEmail,businessAddress});
+    };
+    issuer(stored,'medistratherapheuticsltd@gmail.com','Daima Towers M4, Eldoret');
+    issuer(expected,'medistratherapeuticsltd@gmail.com','Kenya');
+    assert.equal(expected.sales[0].address,'Eldoret');
     db.prepare('UPDATE workspace SET state=?').run(JSON.stringify(stored));
+    db.exec('PRAGMA user_version=0');
     db.close();
     await run(async site => {
       const state = await read(site);
@@ -47,6 +52,10 @@ test('saved quotations and invoices get the corrected business email', async () 
     });
     const after = new DatabaseSync(file);
     assert.doesNotMatch(after.prepare('SELECT state FROM workspace').get().state,/therapheutics/i);
+    // An address on a document issued later is kept.
+    issuer(expected,'medistratherapeuticsltd@gmail.com','New Street, Nairobi');
+    after.prepare('UPDATE workspace SET state=?').run(JSON.stringify(expected));
     after.close();
+    await run(async site => assert.equal((await read(site)).sales[0].businessAddress,'New Street, Nairobi'));
   } finally { await rm(directory,{recursive:true,force:true}); }
 });
