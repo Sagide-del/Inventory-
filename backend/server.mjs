@@ -125,6 +125,12 @@ function initializeBusiness() {
       }
       settings.businessLogoId = id;
     }
+    // Documents keep the issuer details from their issue date, so earlier ones still held a misspelled email.
+    for (const document of [...state.quotes,...state.sales]) {
+      for (const field of ['businessEmail','paymentInstructions']) {
+        if (document[field]) document[field] = document[field].replace(/medistratherapheuticsltd@/gi,'medistratherapeuticsltd@');
+      }
+    }
     const next = JSON.stringify(state);
     if (next !== current) save.run(next);
     db.exec('COMMIT');
