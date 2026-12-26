@@ -1,12 +1,14 @@
 import {createServer} from 'node:http';
 import {randomUUID, timingSafeEqual, createHash, randomBytes, createHmac} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
-import {mkdirSync, readFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, statSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {mutate, initialState, today, businessName} from './inventory.mjs';
 import {invoicePdf} from './invoice-pdf.mjs';
 import {googleAuth} from './google-auth.mjs';
+import {products, renderPage} from './site.mjs';
 
 const filename = process.env.MEDSTOCK_DB || './data/medstock.sqlite';
 mkdirSync(dirname(filename), {recursive:true});
@@ -97,7 +99,7 @@ const findProductImage = db.prepare('SELECT * FROM product_images WHERE id=?');
 const insertProductImage = db.prepare('INSERT INTO product_images VALUES (?,?,?,?,?)');
 function initializeBusiness() {
   const address = process.env.STOCKFOLIO_BUSINESS_ADDRESS?.trim() || 'Kenya';
-  const email = process.env.STOCKFOLIO_BUSINESS_EMAIL?.trim() || 'medistratherapheuticsltd@gmail.com';
+  const email = process.env.STOCKFOLIO_BUSINESS_EMAIL?.trim() || 'medistratherapeuticsltd@gmail.com';
   const phone = process.env.STOCKFOLIO_BUSINESS_PHONE?.trim() || '+254 716 548 182';
   const encodedLogo = process.env.STOCKFOLIO_BUSINESS_LOGO_BASE64?.trim();
   const logo = encodedLogo ? Buffer.from(encodedLogo,'base64') : readFileSync(new URL('./assets/medistra-logo.png',import.meta.url));
@@ -341,39 +343,60 @@ const assets = new Map([
   ['/blog/wound-care-supplies-eldoret', ['wound-care-supplies-eldoret.html', 'text/html; charset=utf-8']],
   ['/blog/mobility-equipment-eldoret', ['mobility-equipment-eldoret.html', 'text/html; charset=utf-8']],
   ['/blog/safe-equipment-enquiries', ['safe-equipment-enquiries.html', 'text/html; charset=utf-8']],
-  ['/sonoscape-cutout.webp',['sonoscape-cutout.webp','image/webp']], ['/imaging-cart-cutout.webp',['imaging-cart-cutout.webp','image/webp']],
-  ['/vac-kit-cutout.webp',['vac-kit-cutout.webp','image/webp']],
-  ['/vac-system-kit.png',['vac-system-kit.png','image/png']],
-  ['/catalogue-myoelectric.jpeg',['catalogue-myoelectric.jpeg','image/jpeg']],
-  ['/catalogue-prosthetic-components.jpeg',['catalogue-prosthetic-components.jpeg','image/jpeg']],
-  ['/catalogue-casting-tape.jpeg',['catalogue-casting-tape.jpeg','image/jpeg']],
-  ['/catalogue-doppler-ultrasound.jpeg',['catalogue-doppler-ultrasound.jpeg','image/jpeg']],
-  ['/catalogue-ultrasound-system.jpeg',['catalogue-ultrasound-system.jpeg','image/jpeg']],
-  ['/catalogue-clinical-imaging.jpeg',['catalogue-clinical-imaging.jpeg','image/jpeg']],
-  ['/catalogue-orthopaedic-casting.jpeg',['catalogue-orthopaedic-casting.jpeg','image/jpeg']],
-  ['/catalogue-portable-doppler.jpeg',['catalogue-portable-doppler.jpeg','image/jpeg']],
-  ['/catalogue-ultrasound-workstation.jpeg',['catalogue-ultrasound-workstation.jpeg','image/jpeg']],
-  ['/catalogue-ultrasound-portable.jpeg',['catalogue-ultrasound-portable.jpeg','image/jpeg']],
-  ['/catalogue-imaging-cart.jpeg',['catalogue-imaging-cart.jpeg','image/jpeg']],
   ['/manifest.webmanifest',['manifest.webmanifest','application/manifest+json']],
   ['/sw.js',['sw.js','text/javascript']],
   ['/icon-180.png',['icon-180.png','image/png']],
   ['/icon-192.png',['icon-192.png','image/png']],
   ['/icon-512.png',['icon-512.png','image/png']],
-  ['/medistra-logo.png',['medistra-logo.png','image/png']],
-  ['/medistra-logo-flat.png',['medistra-logo-flat.png','image/png']],
   ['/medistra-logo-original.png',['medistra-logo-original.png','image/png']],
   ['/google9c2cc643b1b10eac.html',['google9c2cc643b1b10eac.html','text/html; charset=utf-8']],
-  ['/', ['index.html','text/html; charset=utf-8']], ['/staff',['index.html','text/html; charset=utf-8']],
-  ['/public.css',['public.css','text/css']], ['/public.js',['public.js','text/javascript']],
-  ['/home-visit-stock.webp',['home-visit-stock.webp','image/webp']], ['/clinic.webp',['clinic.webp','image/webp']], ['/journal-care.webp',['journal-care.webp','image/webp']],
-  ['/journal-quote.webp',['journal-quote.webp','image/webp']], ['/journal-supply.webp',['journal-supply.webp','image/webp']], ['/app.js',['app.js','text/javascript']],
+  ['/', ['home.html','text/html; charset=utf-8']], ['/staff',['staff.html','text/html; charset=utf-8']],
+  ['/blog',['guides.html','text/html; charset=utf-8']], ['/privacy',['privacy.html','text/html; charset=utf-8']],
+  ['/site.css',['site.css','text/css']], ['/site.js',['site.js','text/javascript']],
+  ['/logo-mark.png',['logo-mark.png','image/png']], ['/share.jpg',['share.jpg','image/jpeg']],
+  ['/hero-ultrasound.webp',['hero-ultrasound.webp','image/webp']], ['/hero-pump.webp',['hero-pump.webp','image/webp']], ['/home-visit.webp',['home-visit.webp','image/webp']],
+  ...products.filter(product=>product.image).map(({image})=>[`/products/${image}.webp`,[`products/${image}.webp`,'image/webp']]),
+  ['/public.css',['public.css','text/css']], ['/app.js',['app.js','text/javascript']],
   ['/vendor/qrcode-generator.js',['vendor/qrcode-generator.js','text/javascript']],
   ['/dashboard.js',['dashboard.js','text/javascript']], ['/import.js',['import.js','text/javascript']],
   ['/style.css',['style.css','text/css']], ['/inventory-template.csv',['inventory-template.csv','text/csv']],
   ['/plus-jakarta-sans.woff2',['plus-jakarta-sans.woff2','font/woff2']],
   ['/playfair.woff2',['playfair.woff2','font/woff2']], ['/outfit.woff2',['outfit.woff2','font/woff2']], ['/dm-sans.woff2',['dm-sans.woff2','font/woff2']]
 ]);
+
+const pages = new Map();
+// Text files are rendered and compressed once per change on disk.
+function textAsset(file, type) {
+  const path = resolve(frontend,file);
+  const modified = statSync(path).mtimeMs;
+  let page = pages.get(file);
+  if (page?.modified !== modified) {
+    const source = readFileSync(path,'utf8');
+    const plain = Buffer.from(type.startsWith('text/html') ? renderPage(source) : source);
+    page = {modified,plain,zipped:gzipSync(plain)};
+    pages.set(file,page);
+  }
+  return page;
+}
+function sendText(req, res, status, file, type, headers = {}) {
+  const page = textAsset(file,type);
+  const zip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  return res.writeHead(status,{'Content-Type':type,Vary:'Accept-Encoding',...headers,...(zip ? {'Content-Encoding':'gzip'} : {})}).end(zip ? page.zipped : page.plain);
+}
+
+// Limits website enquiries to 5 per visitor and 100 overall in each 10 minute window.
+const enquiryCounts = new Map();
+let enquiryReset = 0;
+function enquiryAllowed(req) {
+  const now = Date.now();
+  if (now > enquiryReset) { enquiryCounts.clear(); enquiryReset = now + 600000; }
+  const visitor = req.headers['x-real-ip'] || req.socket.remoteAddress;
+  const [mine,total] = [enquiryCounts.get(visitor) || 0,enquiryCounts.get('total') || 0];
+  if (mine >= 5 || total >= 100) return false;
+  enquiryCounts.set(visitor,mine + 1);
+  enquiryCounts.set('total',total + 1);
+  return true;
+}
 
 async function body(request, limit = 512000) {
   if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] || '')) throw Error('Send JSON.');
@@ -446,6 +469,7 @@ const server = createServer(async (req,res) => {
     try {
       const input = await body(req,6000);
       if (!['quote','visit'].includes(input.kind)) throw Error('Choose a request type.');
+      if (input.website) return json(201,{saved:true}); // Hidden field: only bots fill it in.
       const fields = {};
       for (const [key,max] of Object.entries({name:100,phone:30,organization:120,email:150,subject:240,date:10,notes:300})) {
         fields[key] = typeof input[key] === 'string' ? input[key].trim() : '';
@@ -453,6 +477,7 @@ const server = createServer(async (req,res) => {
       }
       if (!fields.name || !fields.subject || !/^\+?[0-9 ()-]{7,30}$/.test(fields.phone) || fields.phone.replace(/\D/g,'').length < 7) throw Error('Enter a name, valid phone number and request.');
       if (typeof input.id !== 'string' || !/^[a-f0-9-]{36}$/.test(input.id)) throw Error('Invalid request identifier.');
+      if (!enquiryAllowed(req)) return json(429,{error:'Too many requests. Please call or WhatsApp us on 0716 548 182.'});
       addEnquiry.run(input.id,input.kind,JSON.stringify(fields),new Date().toISOString());
       return json(201,{saved:true});
     } catch (error) { return json(400,{error:error.message}); }
@@ -640,8 +665,10 @@ const server = createServer(async (req,res) => {
     if (path === '/staff') res.setHeader('X-Robots-Tag','noindex');
     const cache = type.startsWith('text/html') ? 'no-cache' :
       (type.startsWith('text/') || type.includes('javascript') || type.includes('manifest')) ? 'public, max-age=3600' : 'public, max-age=604800';
+    if (/^text\/|manifest|xml/.test(type)) return sendText(req,res,200,file,type,{'Cache-Control':cache});
     return res.writeHead(200,{'Content-Type':type,'Cache-Control':cache}).end(readFileSync(resolve(frontend,file)));
   }
+  if (req.method === 'GET' && !path.startsWith('/api/') && /text\/html/.test(req.headers.accept || '')) return sendText(req,res,404,'404.html','text/html; charset=utf-8');
   return json(404,{error:'Page not found.'});
 });
 
