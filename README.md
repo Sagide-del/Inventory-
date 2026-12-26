@@ -81,3 +81,9 @@ once in Railway using `STOCKFOLIO_BUSINESS_ADDRESS`,
 The logo value is the base64 contents of a PNG or JPEG. Use an optimized
 image to keep the variable small. Previously saved branding is retained when
 a variable is omitted. Previously issued documents keep their issuer snapshots.
+
+## Public website
+
+`backend/site.mjs` holds the website catalogue, contact details, opening hours, and the shared header and footer. Edit the `products` list there to add or change items. Give a product an `image` name to show it as a card using `frontend/products/<image>.webp`; without one it is listed by name. Products added with a photo in the staff workspace also appear on the site. Source photos are in `originals/`.
+
+Website enquiries are limited to 5 per visitor and 100 overall in each 10 minute window.

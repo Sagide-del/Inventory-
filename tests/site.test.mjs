@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {once} from 'node:events';
+import {createInterface} from 'node:readline';
+import {randomUUID} from 'node:crypto';
+import {products} from '../backend/site.mjs';
+
+test('public pages, links and enquiry limits', async () => {
+  const directory = await mkdtemp(join(tmpdir(),'medistra-site-'));
+  const server = spawn(process.execPath,['backend/server.mjs'],{
+    env:{...process.env,HOST:'127.0.0.1',PORT:'0',MEDSTOCK_DB:join(directory,'site.sqlite'),MEDSTOCK_PASSWORD:'test-only'},
+    stdio:['ignore','pipe','inherit']
+  });
+  try {
+    const [line] = await once(createInterface({input:server.stdout}),'line');
+    const site = 'http://127.0.0.1:' + line.match(/port (\d+)/)[1];
+    const seen = new Set(['/']);
+    for (const path of seen) {
+      const response = await fetch(site + path,{headers:{Accept:'text/html'}});
+      assert.equal(response.status,200,path);
+      if (!response.headers.get('content-type').startsWith('text/html') || path === '/staff') continue;
+      const html = await response.text();
+      assert.doesNotMatch(html,/<!--\w+-->|\{\{/,path);
+      for (const [,link] of html.matchAll(/(?:href|src)="(\/[^"#?]*)/g)) seen.add(link);
+    }
+    assert.ok(seen.has('/staff') && seen.has('/privacy') && seen.has('/blog'));
+    const home = await (await fetch(site + '/')).text();
+    for (const product of products) assert.ok(home.includes(`data-quote="${product.name}"`),product.name);
+    assert.equal((home.match(/<h1/g) || []).length,1);
+
+    const missing = await fetch(site + '/no-such-page',{headers:{Accept:'text/html'}});
+    assert.equal(missing.status,404);
+    assert.match(await missing.text(),/could not find that page/);
+
+    const enquire = extra => fetch(site + '/api/enquiries',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id:randomUUID(),kind:'quote',name:'Sample',phone:'0700000000',subject:'Inadine',...extra})});
+    for (let count = 0; count < 5; count++) assert.equal((await enquire()).status,201);
+    assert.equal((await enquire()).status,429);
+  } finally {
+    server.kill();
+    await once(server,'exit');
+    await rm(directory,{recursive:true,force:true});
+  }
+});

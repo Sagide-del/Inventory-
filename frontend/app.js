@@ -1413,7 +1413,6 @@ async function loadWorkspace(session) {
   state = await api('/api/state');
   $('#login').hidden = true;
   staffDialog.close();
-  publicSite.hidden = true;
   $('.shell').hidden = false;
   render();
   loadCareSummary();
@@ -1440,7 +1439,6 @@ $('#login-form').addEventListener('submit',async event=>{
       throw Error('Medistra Therapeutics could not start a session. Reload this page and try again.');
     }
     form.reset();
-    if (!staffRoute) history.replaceState(null,'','/staff');
     await loadWorkspace(session);
   } catch(error) {
     $('#login-error').textContent = error.message;
@@ -1485,32 +1483,21 @@ async function logout() {
 }
 for (const button of document.querySelectorAll('[data-logout]')) button.addEventListener('click',logout);
 const staffDialog = $('#staff-dialog');
-const publicSite = $('#public-site');
-const staffRoute = location.pathname === '/staff';
 function openStaff() {
   $('#login').hidden = false;
   if (!staffDialog.open) staffDialog.showModal();
 }
-if (staffRoute) {
-  publicSite.hidden = true;
-  $('#staff-close').addEventListener('click',()=>location.assign('/'));
-  staffDialog.addEventListener('cancel',event=>{ event.preventDefault(); location.assign('/'); });
-}
-for (const entry of document.querySelectorAll('[data-staff-entry]')) {
-  entry.addEventListener('click',event=>{
-    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    api('/api/session').then(session=>{
-      if (session.signedIn) location.assign('/staff');
-    }).catch(()=>{});
-    openStaff();
-  });
-}
-if (!staffRoute) $('#staff-close').addEventListener('click',()=>staffDialog.close());
+$('#staff-close').addEventListener('click',()=>location.assign('/'));
+staffDialog.addEventListener('cancel',event=>{ event.preventDefault(); location.assign('/'); });
+const workspaceMenu = $('#catalogue-menu');
+for (const trigger of document.querySelectorAll('[aria-controls="catalogue-menu"]')) trigger.addEventListener('click',()=>workspaceMenu.showModal());
+workspaceMenu.addEventListener('click',event=>{
+  if (event.target === workspaceMenu || event.target.closest('[data-close-panel]')) workspaceMenu.close();
+});
 
 api('/api/session').then(session=>{
   $('#google-option').hidden = !session.googleEnabled;
-  if (session.signedIn && staffRoute) return loadWorkspace(session);
+  if (session.signedIn) return loadWorkspace(session);
   if (!session.signedIn) setTabToken('');
   const status = new URLSearchParams(window.location.search).get('google_signin');
   if (status) {
@@ -1519,10 +1506,10 @@ api('/api/session').then(session=>{
       : 'Google sign-in could not finish. Please try again.';
     history.replaceState(null,'',window.location.pathname);
   }
-  if (staffRoute || status) openStaff();
+  openStaff();
 }).catch(error=>{
   $('#login-error').textContent = error.message;
-  if (staffRoute) openStaff();
+  openStaff();
 });
 
 if ('serviceWorker' in navigator) {
